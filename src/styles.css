@@ -53,11 +53,16 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-/* Top padding reserves room for the tooltip bubble + caret above the bar;
-   keep these numbers in sync with `position_bar` in src-tauri/src/lib.rs. */
+/* Transparent margins around the bar: 18px left/right, 16px for the drop
+   shadow, and 52px on the tooltip side (above by default, below when
+   `data-tip="below"`). Keep in sync with `position_bar` in lib.rs. */
 #wrap {
   display: inline-block;
   padding: 52px 18px 16px;
+}
+
+html[data-tip="below"] #wrap {
+  padding: 16px 18px 52px;
 }
 
 .bar {
@@ -194,6 +199,30 @@ body {
   opacity: 1;
   transform: translateX(-50%) translateY(0) scale(1);
   transition-delay: 0.16s;
+}
+
+/* tooltip below the bar */
+html[data-tip="below"] .act .tip {
+  bottom: auto;
+  top: calc(100% + 13px);
+  transform: translateX(-50%) translateY(-5px) scale(0.92);
+  transform-origin: 50% 0;
+}
+
+html[data-tip="below"] .act .tip::after {
+  bottom: auto;
+  top: -5px;
+  border-right: 0;
+  border-bottom: 0;
+  border-left: 1px solid var(--tip-border);
+  border-top: 1px solid var(--tip-border);
+  border-bottom-right-radius: 0;
+  border-top-left-radius: 2px;
+}
+
+html[data-tip="below"] .act:hover .tip,
+html[data-tip="below"] .act:focus-visible .tip {
+  transform: translateX(-50%) translateY(0) scale(1);
 }
 
 .info {

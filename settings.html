@@ -37,6 +37,31 @@
         </section>
 
         <section class="card">
+          <h2>位置</h2>
+          <div class="row">
+            <div class="meta">
+              <div class="name">动作栏位置</div>
+              <div class="hint">相对鼠标松开处的位置；「自动」在屏幕底部空间不足时会翻到上方</div>
+            </div>
+            <div class="segmented" id="barpos-seg" role="radiogroup" aria-label="动作栏位置">
+              <button type="button" data-value="auto">自动</button>
+              <button type="button" data-value="below">下方</button>
+              <button type="button" data-value="above">上方</button>
+            </div>
+          </div>
+          <div class="row">
+            <div class="meta">
+              <div class="name">提示气泡位置</div>
+              <div class="hint">鼠标悬停在按钮上时，名称气泡显示在动作栏的上方还是下方</div>
+            </div>
+            <div class="segmented" id="tip-seg" role="radiogroup" aria-label="提示气泡位置">
+              <button type="button" data-value="above">动作栏上方</button>
+              <button type="button" data-value="below">动作栏下方</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
           <h2>触发方式</h2>
           <div class="row">
             <div class="meta">
@@ -108,7 +133,7 @@
 
         <section class="card">
           <h2>动作栏</h2>
-          <p class="card-hint">开关控制是否显示，↑ ↓ 调整顺序。分隔线会按动作分组自动插入。</p>
+          <p class="card-hint">拖动手柄（或 ↑ ↓）调整顺序，开关控制是否显示；分隔线会按动作分组自动插入。</p>
           <div id="actions" class="actions"></div>
         </section>
       </main>

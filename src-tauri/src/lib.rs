@@ -70,20 +70,38 @@ fn position_bar(
     let cy = state.shared.cursor_y.load(Ordering::SeqCst);
     let work = win::work_area_for_point(cx, cy);
 
-    // The webview wrap has transparent margins: 18px left/right, 16px bottom
-    // (drop shadow) and 52px on top (room for the hover tooltip bubble).
+    // The webview wrap has transparent margins: 18px left/right, 16px on the
+    // shadow side and 52px on the tooltip side (room for the hover bubble).
     // Keep in sync with #wrap padding in src/styles.css.
-    let pad_top = (52.0 * scale).round() as i32;
-    let pad_bottom = (16.0 * scale).round() as i32;
+    let (bar_pos, tip_pos) = {
+        let cfg = state.config.lock().unwrap();
+        (cfg.bar_position.clone(), cfg.tooltip_position.clone())
+    };
+    let (pad_top_css, pad_bottom_css) = if tip_pos == "below" {
+        (16.0, 52.0)
+    } else {
+        (52.0, 16.0)
+    };
+    let pad_top = (pad_top_css * scale).round() as i32;
+    let pad_bottom = (pad_bottom_css * scale).round() as i32;
     let gap = (10.0 * scale).round() as i32;
     let bar_h = (h - pad_top - pad_bottom).max(1);
 
-    // Default: bar top sits `gap` px below the cursor. Flip above if it would
-    // overflow the bottom of the work area.
-    let mut y = cy + gap - pad_top;
-    if cy + gap + bar_h > work.bottom {
-        y = cy - gap - bar_h - pad_top;
-    }
+    // Bar placement relative to the cursor: below / above / auto (below, or
+    // above when it would overflow the bottom of the work area).
+    let below_y = cy + gap - pad_top;
+    let above_y = cy - gap - bar_h - pad_top;
+    let mut y = match bar_pos.as_str() {
+        "above" => above_y,
+        "below" => below_y,
+        _ => {
+            if cy + gap + bar_h > work.bottom {
+                above_y
+            } else {
+                below_y
+            }
+        }
+    };
     let mut x = cx - w / 2;
 
     let min_x = work.left;
@@ -331,9 +349,13 @@ pub fn run() {
                 ));
             });
 
-            hook::start(handle, shared);
+            let open_settings_on_start = std::env::args().any(|a| a == "--settings");
+            hook::start(handle.clone(), shared);
             SETUP_DONE.store(true, Ordering::SeqCst);
             log::log("setup complete");
+            if open_settings_on_start {
+                open_settings(&handle);
+            }
             Ok(())
         })
         .on_window_event(|window, event| {

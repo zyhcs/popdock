@@ -143,6 +143,12 @@ fn worker(app: AppHandle, shared: Arc<Shared>, rx: mpsc::Receiver<HookMsg>) {
                         last_up = None;
                         continue;
                     }
+                    // Clicks and drags inside PopDock's own windows (settings, etc.)
+                    // must never trigger a selection capture.
+                    if win::is_own_window_at(x, y) {
+                        last_up = None;
+                        continue;
+                    }
 
                     let moved = (x - dx).abs() > 5 || (y - dy).abs() > 5;
                     let dragged = moved && now.duration_since(t0) < Duration::from_secs(5);

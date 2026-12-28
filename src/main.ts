@@ -36,6 +36,12 @@ function applyTheme() {
   document.documentElement.dataset.theme = resolveTheme(config.theme);
 }
 
+/** Layout switches driven by config (tooltip side changes reserved padding). */
+function applyLayout() {
+  document.documentElement.dataset.tip =
+    config.tooltip_position === "below" ? "below" : "above";
+}
+
 async function refreshConfig() {
   try {
     config = await invoke<Config>("get_config");
@@ -43,6 +49,7 @@ async function refreshConfig() {
     config = DEFAULT_CONFIG;
   }
   applyTheme();
+  applyLayout();
 }
 
 /** Ask the Rust side to resize + position the window around the rendered bar. */
@@ -160,6 +167,7 @@ void listen<{ text: string }>("selection", (e) => {
   currentText = e.payload.text;
   dlog(`selection event received: ${currentText.length} chars`);
   applyTheme();
+  applyLayout();
   renderBar(currentText);
 });
 

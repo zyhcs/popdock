@@ -17,6 +17,10 @@ pub struct Config {
     pub trigger_on_double_click: bool,
     pub trigger_delay_ms: u64,
     pub max_text_length: usize,
+    /// "auto" | "below" | "above" — bar placement relative to the cursor.
+    pub bar_position: String,
+    /// "above" | "below" — hover tooltip placement relative to the bar.
+    pub tooltip_position: String,
 }
 
 impl Default for Config {
@@ -36,6 +40,8 @@ impl Default for Config {
             trigger_on_double_click: true,
             trigger_delay_ms: 30,
             max_text_length: 4000,
+            bar_position: "auto".into(),
+            tooltip_position: "above".into(),
         }
     }
 }

@@ -91,6 +91,9 @@ extern "system" {
     pub fn MonitorFromPoint(pt: POINT, flags: u32) -> isize;
     pub fn GetMonitorInfoW(hmon: isize, lpmi: *mut MONITORINFO) -> i32;
     pub fn GetClipboardSequenceNumber() -> u32;
+    pub fn WindowFromPoint(pt: POINT) -> HWND;
+    pub fn GetAncestor(hwnd: HWND, flags: u32) -> HWND;
+    pub fn GetWindowThreadProcessId(hwnd: HWND, pid: *mut u32) -> u32;
 }
 
 #[link(name = "kernel32")]
@@ -98,6 +101,7 @@ extern "system" {
     pub fn GetModuleHandleW(name: *const u16) -> HMODULE;
     pub fn Sleep(ms: u32);
     pub fn GetLastError() -> u32;
+    pub fn GetCurrentProcessId() -> u32;
 }
 
 pub const WH_MOUSE_LL: i32 = 14;
@@ -162,6 +166,25 @@ pub fn show_bar(hwnd: HWND, x: i32, y: i32, w: i32, h: i32) -> i32 {
 pub fn hide_window(hwnd: HWND) {
     unsafe {
         ShowWindow(hwnd, SW_HIDE);
+    }
+}
+
+/// True if the top-level window at a screen point belongs to this process
+/// (e.g. the PopDock settings window or the bar itself). WebView2 hosts its
+/// content in child windows owned by msedgewebview2.exe, so walk up to the
+/// root window before comparing process ids.
+pub fn is_own_window_at(x: i32, y: i32) -> bool {
+    const GA_ROOT: u32 = 2;
+    unsafe {
+        let child = WindowFromPoint(POINT { x, y });
+        if child == 0 {
+            return false;
+        }
+        let root = GetAncestor(child, GA_ROOT);
+        let hwnd = if root != 0 { root } else { child };
+        let mut pid: u32 = 0;
+        GetWindowThreadProcessId(hwnd, &mut pid);
+        pid != 0 && pid == GetCurrentProcessId()
     }
 }
 

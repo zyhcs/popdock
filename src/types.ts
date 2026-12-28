@@ -1,6 +1,10 @@
 export type ThemeMode = "auto" | "dark" | "light";
 export type SearchEngine = "bing" | "google" | "baidu" | "duckduckgo";
 export type TranslateEngine = "google" | "bing";
+/** Where the action bar appears relative to the selection cursor. */
+export type BarPosition = "auto" | "below" | "above";
+/** Where the hover tooltip bubble appears relative to the bar. */
+export type TooltipPosition = "above" | "below";
 
 export interface Config {
   theme: ThemeMode;
@@ -13,6 +17,8 @@ export interface Config {
   trigger_delay_ms: number;
   /** Maximum characters sent to search / translate / speak. */
   max_text_length: number;
+  bar_position: BarPosition;
+  tooltip_position: TooltipPosition;
 }
 
 export const DEFAULT_CONFIG: Config = {
@@ -37,4 +43,6 @@ export const DEFAULT_CONFIG: Config = {
   trigger_on_double_click: true,
   trigger_delay_ms: 30,
   max_text_length: 4000,
+  bar_position: "auto",
+  tooltip_position: "above",
 };

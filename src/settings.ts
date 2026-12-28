@@ -1,11 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
 import "./settings.css";
 import { ACTIONS, getAction, type ActionDef } from "./actions";
-import { DEFAULT_CONFIG, type Config, type SearchEngine, type ThemeMode, type TranslateEngine } from "./types";
+import { DEFAULT_CONFIG, type BarPosition, type Config, type SearchEngine, type ThemeMode, type TooltipPosition, type TranslateEngine } from "./types";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const themeSeg = $<HTMLDivElement>("theme-seg");
+const barPosSeg = $<HTMLDivElement>("barpos-seg");
+const tipSeg = $<HTMLDivElement>("tip-seg");
 const trigDrag = $<HTMLInputElement>("trig-drag");
 const trigDbl = $<HTMLInputElement>("trig-dbl");
 const delayInput = $<HTMLInputElement>("delay");
@@ -47,6 +49,19 @@ function renderTheme() {
   }
 }
 
+function renderPositions() {
+  for (const btn of barPosSeg.querySelectorAll<HTMLButtonElement>("button")) {
+    const on = btn.dataset.value === config.bar_position;
+    btn.classList.toggle("active", on);
+    btn.setAttribute("aria-checked", String(on));
+  }
+  for (const btn of tipSeg.querySelectorAll<HTMLButtonElement>("button")) {
+    const on = btn.dataset.value === config.tooltip_position;
+    btn.classList.toggle("active", on);
+    btn.setAttribute("aria-checked", String(on));
+  }
+}
+
 function renderTriggers() {
   trigDrag.checked = config.trigger_on_drag;
   trigDbl.checked = config.trigger_on_double_click;
@@ -72,6 +87,113 @@ function iconNode(def: ActionDef): HTMLDivElement {
   return el;
 }
 
+interface DragState {
+  id: string;
+  row: HTMLElement;
+  pointerId: number;
+  lastY: number;
+  targetId: string | null;
+  after: boolean;
+  ghost: HTMLElement;
+}
+
+let drag: DragState | null = null;
+let dragRaf = 0;
+
+function clearDropMarks() {
+  actionsEl
+    .querySelectorAll<HTMLElement>(".action-row")
+    .forEach((r) => r.classList.remove("drop-before", "drop-after"));
+}
+
+function reorderActions(draggedId: string, targetId: string, after: boolean) {
+  if (draggedId === targetId) return;
+  const from = order.indexOf(draggedId);
+  if (from < 0) return;
+  order.splice(from, 1);
+  const targetIdx = order.indexOf(targetId);
+  if (targetIdx < 0) {
+    order.splice(from, 0, draggedId);
+    return;
+  }
+  order.splice(after ? targetIdx + 1 : targetIdx, 0, draggedId);
+  renderActions();
+  markDirty();
+}
+
+/** Recompute which row the pointer is over and show the insertion line. */
+function updateDropTarget(clientY: number) {
+  if (!drag) return;
+  const rows = Array.from(actionsEl.querySelectorAll<HTMLElement>(".action-row")).filter(
+    (r) => r !== drag!.row,
+  );
+  if (rows.length === 0) return;
+
+  let target: HTMLElement | null = null;
+  for (const r of rows) {
+    const rect = r.getBoundingClientRect();
+    if (clientY >= rect.top && clientY <= rect.bottom) {
+      target = r;
+      break;
+    }
+  }
+  if (!target) {
+    // Pointer is above the first row or below the last one: snap to nearest.
+    let bestDist = Infinity;
+    for (const r of rows) {
+      const rect = r.getBoundingClientRect();
+      const mid = rect.top + rect.height / 2;
+      const d = Math.abs(clientY - mid);
+      if (d < bestDist) {
+        bestDist = d;
+        target = r;
+      }
+    }
+  }
+  if (!target) return;
+
+  const rect = target.getBoundingClientRect();
+  const after = clientY > rect.top + rect.height / 2;
+  const targetId = target.dataset.id ?? null;
+
+  actionsEl
+    .querySelectorAll<HTMLElement>(".action-row")
+    .forEach((r) => r.classList.remove("drop-before", "drop-after"));
+  if (targetId && targetId !== drag.id) {
+    target.classList.add(after ? "drop-after" : "drop-before");
+    drag.targetId = targetId;
+    drag.after = after;
+  } else {
+    drag.targetId = null;
+  }
+}
+
+function autoScrollTick() {
+  if (!drag) return;
+  const margin = 72;
+  const h = window.innerHeight;
+  if (drag.lastY < margin) {
+    window.scrollBy(0, -Math.ceil((margin - drag.lastY) / 4));
+    updateDropTarget(drag.lastY);
+  } else if (drag.lastY > h - margin) {
+    window.scrollBy(0, Math.ceil((drag.lastY - (h - margin)) / 4));
+    updateDropTarget(drag.lastY);
+  }
+  dragRaf = requestAnimationFrame(autoScrollTick);
+}
+
+function endDrag(commit: boolean) {
+  if (!drag) return;
+  const { id, row, targetId, after, ghost } = drag;
+  drag = null;
+  cancelAnimationFrame(dragRaf);
+  ghost.remove();
+  row.classList.remove("dragging");
+  document.body.classList.remove("reordering");
+  clearDropMarks();
+  if (commit && targetId) reorderActions(id, targetId, after);
+}
+
 function renderActions() {
   actionsEl.innerHTML = "";
   const enabled = enabledSet();
@@ -83,8 +205,62 @@ function renderActions() {
 
     const row = document.createElement("div");
     row.className = "action-row" + (on ? "" : " off");
+    row.dataset.id = id;
 
-    row.appendChild(iconNode(def));
+    // Drag handle: pointer-based drag to reorder anywhere in the list.
+    const handle = document.createElement("div");
+    handle.className = "a-handle";
+    handle.title = "按住拖动调整顺序";
+    handle.setAttribute("aria-label", `拖动 ${def.label} 调整顺序`);
+    handle.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg>`;
+    handle.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || drag) return;
+      e.preventDefault();
+      handle.setPointerCapture(e.pointerId);
+
+      const ghost = document.createElement("div");
+      ghost.className = "drag-ghost";
+      ghost.append(iconNode(def));
+      const label = document.createElement("span");
+      label.textContent = def.label;
+      ghost.appendChild(label);
+      ghost.style.left = `${e.clientX}px`;
+      ghost.style.top = `${e.clientY}px`;
+      document.body.appendChild(ghost);
+
+      drag = {
+        id,
+        row,
+        pointerId: e.pointerId,
+        lastY: e.clientY,
+        targetId: null,
+        after: false,
+        ghost,
+      };
+      row.classList.add("dragging");
+      document.body.classList.add("reordering");
+      dragRaf = requestAnimationFrame(autoScrollTick);
+    });
+    handle.addEventListener("pointermove", (e) => {
+      if (!drag || drag.pointerId !== e.pointerId) return;
+      drag.lastY = e.clientY;
+      drag.ghost.style.left = `${e.clientX}px`;
+      drag.ghost.style.top = `${e.clientY}px`;
+      updateDropTarget(e.clientY);
+    });
+    handle.addEventListener("pointerup", (e) => {
+      if (!drag || drag.pointerId !== e.pointerId) return;
+      endDrag(true);
+    });
+    handle.addEventListener("pointercancel", (e) => {
+      if (!drag || drag.pointerId !== e.pointerId) return;
+      endDrag(false);
+    });
+    handle.addEventListener("lostpointercapture", () => {
+      // Safety net: if the capture is lost without pointerup, cancel the drag.
+      if (drag) endDrag(false);
+    });
+    row.appendChild(handle);
 
     const meta = document.createElement("div");
     meta.className = "a-meta";
@@ -155,6 +331,7 @@ function renderActions() {
 
 function renderAll() {
   renderTheme();
+  renderPositions();
   renderTriggers();
   renderActions();
 }
@@ -166,6 +343,22 @@ themeSeg.addEventListener("click", (e) => {
   if (!btn) return;
   config.theme = btn.dataset.value as ThemeMode;
   renderTheme();
+  markDirty();
+});
+
+barPosSeg.addEventListener("click", (e) => {
+  const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-value]");
+  if (!btn) return;
+  config.bar_position = btn.dataset.value as BarPosition;
+  renderPositions();
+  markDirty();
+});
+
+tipSeg.addEventListener("click", (e) => {
+  const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-value]");
+  if (!btn) return;
+  config.tooltip_position = btn.dataset.value as TooltipPosition;
+  renderPositions();
   markDirty();
 });
 
