@@ -1,0 +1,161 @@
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import "./styles.css";
+import { getAction, type ActionDef } from "./actions";
+import { DEFAULT_CONFIG, type Config } from "./types";
+
+const wrap = document.getElementById("wrap") as HTMLDivElement;
+const bar = document.getElementById("bar") as HTMLDivElement;
+
+let config: Config = DEFAULT_CONFIG;
+let currentText = "";
+let hideTimer: number | undefined;
+
+function resolveTheme(mode: Config["theme"]): "dark" | "light" {
+  if (mode === "dark" || mode === "light") return mode;
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function applyTheme() {
+  document.documentElement.dataset.theme = resolveTheme(config.theme);
+}
+
+async function refreshConfig() {
+  try {
+    config = await invoke<Config>("get_config");
+  } catch {
+    config = DEFAULT_CONFIG;
+  }
+  applyTheme();
+}
+
+/** Ask the Rust side to resize + position the window around the rendered bar. */
+function reposition() {
+  requestAnimationFrame(() => {
+    const r = wrap.getBoundingClientRect();
+    void invoke("position_bar", {
+      width: Math.ceil(r.width),
+      height: Math.ceil(r.height),
+    }).catch(() => {});
+  });
+}
+
+function renderBar(text: string) {
+  window.clearTimeout(hideTimer);
+  bar.innerHTML = "";
+  bar.classList.remove("info-mode");
+
+  const defs = config.enabled_actions
+    .map(getAction)
+    .filter((a): a is ActionDef => !!a && (!a.match || a.match(text)));
+
+  let lastGroup = "";
+  for (const def of defs) {
+    if (lastGroup && def.group !== lastGroup) {
+      const sep = document.createElement("span");
+      sep.className = "sep";
+      bar.appendChild(sep);
+    }
+    lastGroup = def.group;
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "act";
+    btn.dataset.id = def.id;
+    btn.setAttribute("aria-label", def.label);
+    btn.title = def.label;
+    if (def.icon.svg) {
+      btn.innerHTML = def.icon.svg;
+    } else {
+      const label = document.createElement("span");
+      label.className = "txt";
+      label.textContent = def.icon.text ?? "?";
+      btn.appendChild(label);
+    }
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      void onAction(def, btn);
+    });
+    bar.appendChild(btn);
+  }
+
+  if (defs.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "info";
+    empty.textContent = "没有可用动作，请在托盘的「设置」中启用";
+    bar.appendChild(empty);
+  }
+
+  // restart pop-in animation
+  bar.classList.remove("anim");
+  void bar.offsetWidth;
+  bar.classList.add("anim");
+
+  reposition();
+}
+
+function showInfo(message: string) {
+  bar.innerHTML = "";
+  const box = document.createElement("div");
+  box.className = "info";
+  const dot = document.createElement("span");
+  dot.className = "dot";
+  const span = document.createElement("span");
+  span.textContent = message;
+  box.append(dot, span);
+  bar.appendChild(box);
+  reposition();
+  window.clearTimeout(hideTimer);
+  hideTimer = window.setTimeout(() => {
+    void invoke("hide_bar");
+  }, 2800);
+}
+
+async function onAction(def: ActionDef, btn: HTMLButtonElement) {
+  if (btn.classList.contains("busy")) return;
+  btn.classList.add("busy");
+  try {
+    const outcome = await def.run(currentText, config);
+    if (outcome && outcome.kind === "info") {
+      showInfo(outcome.message);
+      return;
+    }
+    btn.classList.remove("busy");
+    btn.classList.add("done");
+    window.setTimeout(() => {
+      void invoke("hide_bar");
+    }, 160);
+  } catch (err) {
+    console.error(err);
+    btn.classList.remove("busy");
+    showInfo(`操作失败：${String(err)}`);
+  }
+}
+
+void listen<{ text: string }>("selection", (e) => {
+  currentText = e.payload.text;
+  applyTheme();
+  renderBar(currentText);
+});
+
+void listen("config-changed", () => {
+  void refreshConfig();
+});
+
+window
+  .matchMedia("(prefers-color-scheme: dark)")
+  .addEventListener("change", () => {
+    if (config.theme === "auto") applyTheme();
+  });
+
+// Clicking the transparent margin around the bar dismisses it.
+document.addEventListener("mousedown", (e) => {
+  const t = e.target as HTMLElement | null;
+  if (!t || !t.closest(".bar")) {
+    void invoke("hide_bar");
+  }
+});
+
+document.addEventListener("contextmenu", (e) => e.preventDefault());
+
+void refreshConfig();

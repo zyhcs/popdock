@@ -1,0 +1,100 @@
+# PopDock
+
+**选中文字，即刻唤出动作栏。** —— Windows 上的 PopClip 替代品，更快、更好看、更能扩展。
+
+PopDock 常驻系统托盘。在任意应用里划选或双击选中一段文字，鼠标旁立刻弹出一条毛玻璃质感的悬浮动作栏：复制、剪切、粘贴、搜索、翻译、朗读、大小写转换、整理文本、字数统计……全部一步完成，且**不抢焦点**。
+
+## 为什么是 PopDock
+
+| | PopClip (macOS) | 常见 Windows 工具 | PopDock |
+|---|---|---|---|
+| 性能 | 原生 | 多为 Electron，常驻内存 150MB+ | **Rust 内核 + 系统 WebView2**，常驻内存仅十几 MB |
+| 界面 | 精致 | 大多朴素 | 毛玻璃胶囊条 + 弹性动效 + 深浅色主题 |
+| 选区捕获 | 辅助功能 API | 多数只能复制 | 全局低级鼠标钩子 + 剪贴板序列号检测，自动恢复原剪贴板 |
+| 扩展 | 插件商店 | 固定功能 | 动作注册表 + 按内容显示规则，易于扩展 |
+
+## 功能
+
+- **划选 / 双击选词触发**：拖选文字松开，或双击选中一个词，动作栏出现在光标附近（空间不足时自动翻到上方，并贴合显示器工作区）。
+- **不抢焦点**：悬浮窗使用 `WS_EX_NOACTIVATE` + `SWP_NOACTIVATE`，弹出和点击都不会夺走当前应用的焦点，选区保持高亮，剪切/粘贴/替换动作可直接作用于原应用。
+- **内置 12 个动作**：
+  - 剪贴板组：`复制` `剪切` `粘贴`
+  - 网页组：`搜索`（Bing / Google / 百度 / DuckDuckGo）`翻译`（Google 翻译 / Bing 翻译）`打开链接`（仅当选区是网址时出现）
+  - 工具组：`朗读`（Windows 系统语音）`全部大写` `全部小写` `首字母大写` `整理文本` `字数统计`
+- **可配置**：托盘右键「设置…」可调整主题、触发方式、触发延迟、文本上限、搜索引擎、翻译服务，以及动作的启用与排序。配置保存在 `%APPDATA%\com.zyhcs.popdock\config.json`。
+- **托盘常驻**：关闭设置窗口不退出；托盘菜单可退出。
+
+## 技术方案
+
+**Rust + Tauri v2 + 原生 TypeScript/CSS（无前端框架）**，Windows 优先。
+
+- 后端（`src-tauri/`）：纯 Rust。
+  - `win.rs`：手写极简 Win32 FFI（`user32` / `kernel32`，不依赖完整的 `windows` crate，编译快、体积小）——低级鼠标钩子、无焦点窗口、显示器工作区、`keybd_event` 组合键模拟。
+  - `hook.rs`：`WH_MOUSE_LL` 全局鼠标钩子线程 + 选区判定工作线程（拖选位移阈值、双击时间窗、点击栏外自动收起）。
+  - `lib.rs`：Tauri 命令与托盘。
+- 前端（`src/`）：两个页面——动作栏 `index.html` 与设置页 `settings.html`，Vite 打包。
+- 为什么不是 Electron：Electron 单进程常驻内存通常在 150MB 以上，启动与交互延迟明显；Tauri 使用系统自带的 WebView2，Rust 侧几乎零开销，同时保留 CSS 能做出的最好看的 UI。
+
+### 选区文本是怎么拿到的
+
+1. 钩子检测到「拖选后松开」或「双击选词」；
+2. 记录当前剪贴板文本与序列号（`GetClipboardSequenceNumber`）；
+3. 向当前前台窗口发送 `Ctrl+C`，轮询序列号变化（上限 220ms，实际通常 < 30ms）；
+4. 读取剪贴板文本后**立即恢复**用户原来的剪贴板文本；
+5. 把文本与光标坐标发给动作栏窗口，前端渲染后回报尺寸，Rust 用 `SetWindowPos` 把窗口放到光标旁并显示。
+
+### 目录结构
+
+```
+popdock/
+├─ index.html            # 悬浮动作栏页面
+├─ settings.html         # 设置页面
+├─ src/
+│  ├─ main.ts            # 动作栏逻辑：渲染动作、执行、定位、显示信息
+│  ├─ actions.ts         # 内置动作定义（图标、可见条件、执行逻辑）
+│  ├─ settings.ts        # 设置页逻辑
+│  ├─ styles.css         # 动作栏样式（毛玻璃、动效、主题变量）
+│  ├─ settings.css       # 设置页样式
+│  └─ types.ts           # 配置类型与默认值
+├─ src-tauri/
+│  ├─ src/lib.rs         # Tauri 命令、托盘、应用入口
+│  ├─ src/hook.rs        # 鼠标钩子与选区判定
+│  ├─ src/win.rs         # Win32 FFI 与选区捕获
+│  ├─ src/config.rs      # 配置读写
+│  ├─ tauri.conf.json    # 窗口与打包配置
+│  └─ capabilities/      # Tauri 权限
+└─ scripts/gen_icons.py  # 图标生成脚本
+```
+
+## 开发
+
+环境要求：Windows 10/11（x64）、[Rust](https://rustup.rs)、Node.js 20+、Visual Studio C++ Build Tools、WebView2 Runtime（Win11 自带）。
+
+```bash
+npm install
+npm run tauri dev      # 开发运行（托盘出现图标即可使用）
+npm run tauri build    # 打包安装包（NSIS / MSI）与便携 exe
+```
+
+产物位于 `src-tauri/target/release/`：`popdock.exe` 及 `bundle/` 下的安装包。
+
+## 已知限制
+
+- 仅支持 Windows（x64）。架构上为跨平台留了余地，后续可移植 macOS / Linux。
+- 选区捕获基于模拟 `Ctrl+C`：对管理员权限运行的窗口（UIPI 限制）或禁用复制的应用无效。
+- 仅备份/恢复剪贴板中的**文本**；若原剪贴板是图片或文件，捕获选区后剪贴板会变为选中的文字。
+- 「朗读」依赖 Windows 自带的 `System.Speech`（SAPI）与已安装的语音包。
+- 暂无开机自启开关（可手动把 `popdock.exe` 快捷方式放进「启动」文件夹）。
+
+## 路线图
+
+- [ ] 插件系统：JSON 清单 + JS 脚本定义自定义动作，支持脚本商店
+- [ ] 更多内置动作：AI 润色 / 摘要、OCR、打开为二维码、日期解析、单位换算
+- [ ] 划词即译（悬浮翻译气泡，不跳网页）
+- [ ] 开机自启、快捷键触发、动作栏位置偏好
+- [ ] 富剪贴板完整备份（图片 / HTML / 文件）
+- [ ] macOS 版本（辅助功能 API + 原生悬浮面板）
+
+## License
+
+[MIT](./LICENSE)

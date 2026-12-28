@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PopDock 设置</title>
+  </head>
+  <body>
+    <div class="page">
+      <header class="hero">
+        <div class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v3a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 9.5v-3Z" />
+            <path d="M8 19h8M12 12v7" />
+          </svg>
+        </div>
+        <div>
+          <h1>PopDock</h1>
+          <p class="sub">选中文字，即刻唤出动作栏 · Windows 上的 PopClip 替代品</p>
+        </div>
+      </header>
+
+      <main>
+        <section class="card">
+          <h2>外观</h2>
+          <div class="row">
+            <div class="meta">
+              <div class="name">主题</div>
+              <div class="hint">动作栏的配色方案</div>
+            </div>
+            <div class="segmented" id="theme-seg" role="radiogroup" aria-label="主题">
+              <button type="button" data-value="auto">跟随系统</button>
+              <button type="button" data-value="dark">深色</button>
+              <button type="button" data-value="light">浅色</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>触发方式</h2>
+          <div class="row">
+            <div class="meta">
+              <div class="name">划选文本后显示</div>
+              <div class="hint">按住鼠标拖选文字、松开后弹出动作栏</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="trig-drag" />
+              <span class="track"></span>
+            </label>
+          </div>
+          <div class="row">
+            <div class="meta">
+              <div class="name">双击选词后显示</div>
+              <div class="hint">双击选中一个词时同样弹出动作栏</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="trig-dbl" />
+              <span class="track"></span>
+            </label>
+          </div>
+          <div class="row">
+            <div class="meta">
+              <div class="name">触发延迟</div>
+              <div class="hint">松开鼠标后等待多久再读取选区，给应用一点时间完成选中</div>
+            </div>
+            <div class="range-wrap">
+              <input type="range" id="delay" min="0" max="300" step="10" />
+              <span class="range-val" id="delay-val">30 ms</span>
+            </div>
+          </div>
+          <div class="row">
+            <div class="meta">
+              <div class="name">文本上限</div>
+              <div class="hint">搜索、翻译、朗读时最多处理的字符数</div>
+            </div>
+            <div class="range-wrap">
+              <input type="range" id="maxlen" min="500" max="10000" step="500" />
+              <span class="range-val" id="maxlen-val">4000</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>服务</h2>
+          <div class="row">
+            <div class="meta">
+              <div class="name">搜索引擎</div>
+              <div class="hint">点击「搜索」动作时打开的搜索引擎</div>
+            </div>
+            <select id="search-engine">
+              <option value="bing">Bing</option>
+              <option value="google">Google</option>
+              <option value="baidu">百度</option>
+              <option value="duckduckgo">DuckDuckGo</option>
+            </select>
+          </div>
+          <div class="row">
+            <div class="meta">
+              <div class="name">翻译服务</div>
+              <div class="hint">点击「翻译」动作时打开的网页翻译</div>
+            </div>
+            <select id="translate-engine">
+              <option value="google">Google 翻译</option>
+              <option value="bing">Bing 翻译</option>
+            </select>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>动作栏</h2>
+          <p class="card-hint">开关控制是否显示，↑ ↓ 调整顺序。分隔线会按动作分组自动插入。</p>
+          <div id="actions" class="actions"></div>
+        </section>
+      </main>
+
+      <footer class="savebar">
+        <span id="status" class="status"></span>
+        <button id="save" class="primary" type="button">保存设置</button>
+      </footer>
+    </div>
+    <script type="module" src="/src/settings.ts"></script>
+  </body>
+</html>

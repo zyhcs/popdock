@@ -1,0 +1,66 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "PopDock",
+  "version": "0.1.0",
+  "identifier": "com.zyhcs.popdock",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "bar",
+        "title": "PopDock Bar",
+        "url": "index.html",
+        "width": 520,
+        "height": 84,
+        "visible": false,
+        "focus": false,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "maximizable": false,
+        "minimizable": false,
+        "closable": false,
+        "shadow": false
+      },
+      {
+        "label": "settings",
+        "title": "PopDock 设置",
+        "url": "settings.html",
+        "width": 860,
+        "height": 760,
+        "visible": false,
+        "center": true,
+        "minWidth": 640,
+        "minHeight": 480
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Productivity",
+    "shortDescription": "PopClip-style selection action bar for Windows",
+    "longDescription": "PopDock shows a fast, beautiful floating action bar whenever you select text in any Windows app: copy, cut, paste, search, translate, read aloud, change case and more.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      }
+    }
+  }
+}

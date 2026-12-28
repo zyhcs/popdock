@@ -1,0 +1,40 @@
+export type ThemeMode = "auto" | "dark" | "light";
+export type SearchEngine = "bing" | "google" | "baidu" | "duckduckgo";
+export type TranslateEngine = "google" | "bing";
+
+export interface Config {
+  theme: ThemeMode;
+  search_engine: SearchEngine;
+  translate_engine: TranslateEngine;
+  /** Action ids in display order. */
+  enabled_actions: string[];
+  trigger_on_drag: boolean;
+  trigger_on_double_click: boolean;
+  trigger_delay_ms: number;
+  /** Maximum characters sent to search / translate / speak. */
+  max_text_length: number;
+}
+
+export const DEFAULT_CONFIG: Config = {
+  theme: "auto",
+  search_engine: "bing",
+  translate_engine: "google",
+  enabled_actions: [
+    "copy",
+    "cut",
+    "paste",
+    "search",
+    "translate",
+    "openurl",
+    "speak",
+    "upper",
+    "lower",
+    "title",
+    "trim",
+    "count",
+  ],
+  trigger_on_drag: true,
+  trigger_on_double_click: true,
+  trigger_delay_ms: 30,
+  max_text_length: 4000,
+};
