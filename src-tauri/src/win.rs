@@ -97,6 +97,7 @@ extern "system" {
 extern "system" {
     pub fn GetModuleHandleW(name: *const u16) -> HMODULE;
     pub fn Sleep(ms: u32);
+    pub fn GetLastError() -> u32;
 }
 
 pub const WH_MOUSE_LL: i32 = 14;
@@ -109,6 +110,7 @@ pub const WS_EX_TOOLWINDOW: isize = 0x0000_0080;
 pub const WS_EX_TOPMOST: isize = 0x0000_0008;
 
 pub const SW_HIDE: i32 = 0;
+pub const SW_SHOWNOACTIVATE: i32 = 4;
 pub const HWND_TOPMOST: HWND = -1;
 pub const SWP_NOACTIVATE: u32 = 0x0010;
 pub const SWP_SHOWWINDOW: u32 = 0x0040;
@@ -135,10 +137,15 @@ pub fn make_bar_window(hwnd: HWND) {
     }
 }
 
+/// Current extended window style of a window.
+pub fn ex_style(hwnd: HWND) -> isize {
+    unsafe { GetWindowLongPtrW(hwnd, GWL_EXSTYLE) }
+}
+
 /// Show the bar at a physical-pixel rectangle without stealing focus.
-pub fn show_bar(hwnd: HWND, x: i32, y: i32, w: i32, h: i32) {
+pub fn show_bar(hwnd: HWND, x: i32, y: i32, w: i32, h: i32) -> i32 {
     unsafe {
-        SetWindowPos(
+        let ok = SetWindowPos(
             hwnd,
             HWND_TOPMOST,
             x,
@@ -147,6 +154,8 @@ pub fn show_bar(hwnd: HWND, x: i32, y: i32, w: i32, h: i32) {
             h,
             SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOOWNERZORDER,
         );
+        ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+        ok
     }
 }
 

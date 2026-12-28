@@ -1,6 +1,7 @@
 //! Global low-level mouse hook + selection detection worker.
 
 use crate::win;
+use crate::log;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::{mpsc, Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -39,6 +40,7 @@ impl Shared {
     pub fn hide(&self) {
         if self.visible.swap(false, Ordering::SeqCst) {
             win::hide_window(self.hwnd);
+            log::log("bar hidden");
         }
     }
 }
@@ -85,11 +87,20 @@ pub fn start(app: AppHandle, shared: Arc<Shared>) {
             let hmod = win::GetModuleHandleW(std::ptr::null());
             let hook = win::SetWindowsHookExW(win::WH_MOUSE_LL, Some(mouse_proc), hmod, 0);
             if hook == 0 {
-                eprintln!("[popdock] failed to install WH_MOUSE_LL hook");
+                log::log(format!(
+                    "FATAL: SetWindowsHookExW failed, GetLastError={}",
+                    win::GetLastError()
+                ));
                 return;
             }
+            log::log(format!("mouse hook installed: hhook=0x{hook:X} hmod=0x{hmod:X}"));
             let mut msg = std::mem::zeroed::<win::MSG>();
-            while win::GetMessageW(&mut msg, 0, 0, 0) > 0 {
+            loop {
+                let r = win::GetMessageW(&mut msg, 0, 0, 0);
+                if r <= 0 {
+                    log::log(format!("hook message loop ended: GetMessage={r}"));
+                    break;
+                }
                 win::TranslateMessage(&msg);
                 win::DispatchMessageW(&msg);
             }
@@ -157,6 +168,9 @@ fn worker(app: AppHandle, shared: Arc<Shared>, rx: mpsc::Receiver<HookMsg>) {
                     if !trigger {
                         continue;
                     }
+                    log::log(format!(
+                        "trigger: dragged={dragged} double={double_click} at ({x},{y})"
+                    ));
 
                     if cfg.trigger_delay_ms > 0 {
                         std::thread::sleep(Duration::from_millis(cfg.trigger_delay_ms));
@@ -166,9 +180,16 @@ fn worker(app: AppHandle, shared: Arc<Shared>, rx: mpsc::Receiver<HookMsg>) {
                         Some(text) => {
                             shared.cursor_x.store(x, Ordering::SeqCst);
                             shared.cursor_y.store(y, Ordering::SeqCst);
-                            let _ = app.emit_to("bar", "selection", crate::SelectionPayload { text });
+                            let n = text.chars().count();
+                            log::log(format!("captured {n} chars, emitting selection to bar"));
+                            if let Err(e) =
+                                app.emit_to("bar", "selection", crate::SelectionPayload { text })
+                            {
+                                log::log(format!("emit_to failed: {e}"));
+                            }
                         }
                         None => {
+                            log::log("capture returned None (no text / Ctrl+C ignored)");
                             shared.hide();
                         }
                     }

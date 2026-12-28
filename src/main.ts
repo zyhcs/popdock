@@ -7,6 +7,22 @@ import { DEFAULT_CONFIG, type Config } from "./types";
 const wrap = document.getElementById("wrap") as HTMLDivElement;
 const bar = document.getElementById("bar") as HTMLDivElement;
 
+/** Report diagnostics to the Rust log (%TEMP%\popdock.log). */
+function dlog(msg: string) {
+  try {
+    void Promise.resolve(invoke("debug_log", { msg })).catch(() => {});
+  } catch (e) {
+    console.error("dlog failed", e);
+  }
+}
+window.addEventListener("error", (e) =>
+  dlog(`window error: ${e.message} @${e.filename}:${e.lineno}`),
+);
+window.addEventListener("unhandledrejection", (e) =>
+  dlog(`unhandled rejection: ${String(e.reason)}`),
+);
+dlog("bar page loaded");
+
 let config: Config = DEFAULT_CONFIG;
 let currentText = "";
 let hideTimer: number | undefined;
@@ -33,10 +49,12 @@ async function refreshConfig() {
 function reposition() {
   requestAnimationFrame(() => {
     const r = wrap.getBoundingClientRect();
-    void invoke("position_bar", {
-      width: Math.ceil(r.width),
-      height: Math.ceil(r.height),
-    }).catch(() => {});
+    const width = Math.ceil(r.width);
+    const height = Math.ceil(r.height);
+    dlog(`reposition: measured ${width}x${height}`);
+    void invoke("position_bar", { width, height })
+      .then(() => dlog("position_bar ok"))
+      .catch((err) => dlog(`position_bar failed: ${String(err)}`));
   });
 }
 
@@ -134,6 +152,7 @@ async function onAction(def: ActionDef, btn: HTMLButtonElement) {
 
 void listen<{ text: string }>("selection", (e) => {
   currentText = e.payload.text;
+  dlog(`selection event received: ${currentText.length} chars`);
   applyTheme();
   renderBar(currentText);
 });

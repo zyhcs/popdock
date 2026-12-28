@@ -10,37 +10,7 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "windows": [
-      {
-        "label": "bar",
-        "title": "PopDock Bar",
-        "url": "index.html",
-        "width": 520,
-        "height": 84,
-        "visible": false,
-        "focus": false,
-        "decorations": false,
-        "transparent": true,
-        "alwaysOnTop": true,
-        "skipTaskbar": true,
-        "resizable": false,
-        "maximizable": false,
-        "minimizable": false,
-        "closable": false,
-        "shadow": false
-      },
-      {
-        "label": "settings",
-        "title": "PopDock 设置",
-        "url": "settings.html",
-        "width": 860,
-        "height": 760,
-        "visible": false,
-        "center": true,
-        "minWidth": 640,
-        "minHeight": 480
-      }
-    ],
+    "windows": [],
     "security": {
       "csp": null
     }

@@ -230,6 +230,7 @@ async function init() {
   order = normalizeOrder(config);
   renderAll();
   setStatus("");
+  void invoke("debug_log", { msg: "settings page loaded" }).catch(() => {});
 }
 
 void init();

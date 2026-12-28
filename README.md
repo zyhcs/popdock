@@ -78,6 +78,12 @@ npm run tauri build    # 打包安装包（NSIS / MSI）与便携 exe
 
 产物位于 `src-tauri/target/release/`：`popdock.exe` 及 `bundle/` 下的安装包。
 
+## 故障排查
+
+- **日志**：`%TEMP%\popdock.log`（每次启动重写），记录托盘/钩子/选区捕获/窗口定位全过程；前端错误也会通过 `debug_log` 命令写入。反馈问题时附上该文件即可。
+- **托盘图标不见了**：Windows 11 默认把新应用的托盘图标收进右下角 `^` 溢出面板，点开即可看到；想常驻显示可在「设置 → 个性化 → 任务栏 → 其他系统托盘图标」里打开 PopDock。
+- **启动后既没有托盘图标也没有动作栏**：确认是从资源管理器 / 开始菜单正常启动的，而不是被某些沙箱化终端、CI 或自动化工具拉起的——在受限作业对象里 WebView2 渲染进程无法创建，程序会卡在窗口初始化之前。日志里出现 `WARNING: startup still blocked after 8s` 即为此情况。
+
 ## 已知限制
 
 - 仅支持 Windows（x64）。架构上为跨平台留了余地，后续可移植 macOS / Linux。

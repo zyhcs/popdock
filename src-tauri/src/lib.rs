@@ -1,5 +1,6 @@
 mod config;
 mod hook;
+mod log;
 mod win;
 
 use config::Config;
@@ -23,6 +24,8 @@ pub struct SelectionPayload {
     pub text: String,
 }
 
+static SETUP_DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 // ---------------------------------------------------------------------------
 // Commands
 // ---------------------------------------------------------------------------
@@ -37,7 +40,13 @@ fn save_config(app: AppHandle, state: State<'_, AppState>, config: Config) -> Re
     config::save(&app, &config)?;
     *state.config.lock().unwrap() = config;
     let _ = app.emit("config-changed", ());
+    log::log("config saved");
     Ok(())
+}
+
+#[tauri::command]
+fn debug_log(msg: String) {
+    log::log(format!("[web] {msg}"));
 }
 
 /// Resize + place the bar window near the last selection cursor position.
@@ -82,9 +91,18 @@ fn position_bar(
     let max_y = (work.bottom - h).max(min_y);
     y = y.clamp(min_y, max_y);
 
-    win::show_bar(state.shared.hwnd, x, y, w, h);
+    // Re-assert the non-activating styles right before showing: some window
+    // managers reset extended styles after creation.
+    win::make_bar_window(state.shared.hwnd);
+    let ok = win::show_bar(state.shared.hwnd, x, y, w, h);
     state.shared.set_rect(x, y, w, h);
     state.shared.visible.store(true, Ordering::SeqCst);
+    log::log(format!(
+        "position_bar: css={width}x{height} scale={scale} -> phys=({x},{y},{w},{h}) cursor=({cx},{cy}) work=({},{},{},{}) show_ok={ok} ex=0x{:X} err={}",
+        work.left, work.top, work.right, work.bottom,
+        win::ex_style(state.shared.hwnd),
+        unsafe { win::GetLastError() }
+    ));
     Ok(())
 }
 
@@ -160,11 +178,31 @@ fn speak(text: String) -> Result<(), String> {
     Ok(())
 }
 
+/// Open (or lazily create) the settings window.
 fn open_settings(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("settings") {
         let _ = w.show();
         let _ = w.unminimize();
         let _ = w.set_focus();
+        log::log("settings window focused");
+        return;
+    }
+    match tauri::WebviewWindowBuilder::new(
+        app,
+        "settings",
+        tauri::WebviewUrl::App("settings.html".into()),
+    )
+    .title("PopDock 设置")
+    .inner_size(860.0, 760.0)
+    .min_inner_size(640.0, 480.0)
+    .center()
+    .build()
+    {
+        Ok(w) => {
+            let _ = w.set_focus();
+            log::log("settings window created");
+        }
+        Err(e) => log::log(format!("failed to create settings window: {e}")),
     }
 }
 
@@ -178,16 +216,65 @@ fn show_settings(app: AppHandle) {
 // ---------------------------------------------------------------------------
 
 pub fn run() {
+    log::init();
+    log::log(format!("starting PopDock {}", env!("CARGO_PKG_VERSION")));
+
+    // Watchdog: WebView2 initialization blocks on the main thread before
+    // `setup` runs. If that ever takes abnormally long, leave a hint in the log.
+    std::thread::spawn(|| {
+        std::thread::sleep(Duration::from_secs(8));
+        if !SETUP_DONE.load(Ordering::SeqCst) {
+            log::log(
+                "WARNING: startup still blocked after 8s — WebView2 initialization did not finish. \
+                 If PopDock was started from a sandboxed/automation terminal, launch it normally from Explorer instead.",
+            );
+        }
+    });
+
     tauri::Builder::default()
         .setup(|app| {
+            log::log("setup: enter");
             let handle = app.handle().clone();
             let cfg = config::load(&handle);
+            log::log("setup: config loaded");
 
-            let bar = app
-                .get_webview_window("bar")
-                .ok_or("bar window missing")?;
+            // Create the bar window programmatically (instead of via
+            // tauri.conf.json) so we can log page loads and creation errors.
+            let bar = tauri::WebviewWindowBuilder::new(
+                app,
+                "bar",
+                tauri::WebviewUrl::App("index.html".into()),
+            )
+            .title("PopDock Bar")
+            .inner_size(520.0, 84.0)
+            .visible(false)
+            .focused(false)
+            .decorations(false)
+            .transparent(true)
+            .always_on_top(true)
+            .skip_taskbar(true)
+            .resizable(false)
+            .maximizable(false)
+            .minimizable(false)
+            .closable(false)
+            .shadow(false)
+            .on_page_load(|_wv, payload| {
+                log::log(format!(
+                    "bar page load: {:?} {}",
+                    payload.event(),
+                    payload.url()
+                ));
+            })
+            .build()?;
+            log::log("bar window built");
+
             let hwnd = bar.hwnd()?.0 as win::HWND;
+            let before = win::ex_style(hwnd);
             win::make_bar_window(hwnd);
+            log::log(format!(
+                "bar hwnd=0x{hwnd:X} ex before=0x{before:X} after=0x{:X}",
+                win::ex_style(hwnd)
+            ));
 
             let shared = Arc::new(Shared::new(hwnd));
             app.manage(AppState {
@@ -205,7 +292,7 @@ pub fn run() {
                 .cloned()
                 .ok_or("missing app icon")?;
 
-            TrayIconBuilder::with_id("popdock")
+            match TrayIconBuilder::with_id("popdock")
                 .icon(icon)
                 .tooltip("PopDock — 选中文字唤出动作栏")
                 .menu(&menu)
@@ -225,9 +312,26 @@ pub fn run() {
                         open_settings(tray.app_handle());
                     }
                 })
-                .build(app)?;
+                .build(app)
+            {
+                Ok(_) => log::log("tray icon built"),
+                Err(e) => log::log(format!("tray icon build FAILED: {e}")),
+            }
+
+            // Some window managers reset extended styles after the window is
+            // first shown; verify a moment later.
+            let check_shared = shared.clone();
+            let _ = std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(1500));
+                log::log(format!(
+                    "bar ex after 1.5s=0x{:X}",
+                    win::ex_style(check_shared.hwnd)
+                ));
+            });
 
             hook::start(handle, shared);
+            SETUP_DONE.store(true, Ordering::SeqCst);
+            log::log("setup complete");
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -242,6 +346,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_config,
             save_config,
+            debug_log,
             position_bar,
             hide_bar,
             copy_text,
