@@ -81,7 +81,6 @@ function renderBar(text: string) {
     btn.className = "act";
     btn.dataset.id = def.id;
     btn.setAttribute("aria-label", def.label);
-    btn.title = def.label;
     if (def.icon.svg) {
       btn.innerHTML = def.icon.svg;
     } else {
@@ -90,6 +89,13 @@ function renderBar(text: string) {
       label.textContent = def.icon.text ?? "?";
       btn.appendChild(label);
     }
+    // Custom tooltip (rendered inside our own window) instead of the ugly
+    // native title tooltip. The window reserves space above the bar for it.
+    const tip = document.createElement("span");
+    tip.className = "tip";
+    tip.setAttribute("role", "tooltip");
+    tip.textContent = def.label;
+    btn.appendChild(tip);
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
       void onAction(def, btn);

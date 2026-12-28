@@ -70,17 +70,19 @@ fn position_bar(
     let cy = state.shared.cursor_y.load(Ordering::SeqCst);
     let work = win::work_area_for_point(cx, cy);
 
-    // The webview wrap has `pad` px of transparent margin on each side so the
-    // bar's drop shadow is not clipped by the window bounds.
-    let pad = (16.0 * scale).round() as i32;
+    // The webview wrap has transparent margins: 18px left/right, 16px bottom
+    // (drop shadow) and 52px on top (room for the hover tooltip bubble).
+    // Keep in sync with #wrap padding in src/styles.css.
+    let pad_top = (52.0 * scale).round() as i32;
+    let pad_bottom = (16.0 * scale).round() as i32;
     let gap = (10.0 * scale).round() as i32;
-    let bar_h = (h - 2 * pad).max(1);
+    let bar_h = (h - pad_top - pad_bottom).max(1);
 
     // Default: bar top sits `gap` px below the cursor. Flip above if it would
     // overflow the bottom of the work area.
-    let mut y = cy - pad + gap;
+    let mut y = cy + gap - pad_top;
     if cy + gap + bar_h > work.bottom {
-        y = cy - gap - bar_h - pad;
+        y = cy - gap - bar_h - pad_top;
     }
     let mut x = cx - w / 2;
 
@@ -246,7 +248,7 @@ pub fn run() {
                 tauri::WebviewUrl::App("index.html".into()),
             )
             .title("PopDock Bar")
-            .inner_size(520.0, 84.0)
+            .inner_size(520.0, 120.0)
             .visible(false)
             .focused(false)
             .decorations(false)

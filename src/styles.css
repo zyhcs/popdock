@@ -11,6 +11,10 @@
   --accent: #8b93ff;
   --ok: #4ade80;
   --dot: #8b93ff;
+  --tip-bg: rgba(30, 30, 38, 0.97);
+  --tip-fg: #f4f4f8;
+  --tip-border: rgba(255, 255, 255, 0.14);
+  --tip-shadow: 0 10px 24px rgba(0, 0, 0, 0.42), 0 2px 6px rgba(0, 0, 0, 0.32);
 }
 
 :root[data-theme="light"] {
@@ -26,6 +30,10 @@
   --accent: #5b63f0;
   --ok: #16a34a;
   --dot: #5b63f0;
+  --tip-bg: rgba(255, 255, 255, 0.98);
+  --tip-fg: #1c1c1e;
+  --tip-border: rgba(0, 0, 0, 0.08);
+  --tip-shadow: 0 10px 24px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.08);
 }
 
 html,
@@ -45,9 +53,11 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+/* Top padding reserves room for the tooltip bubble + caret above the bar;
+   keep these numbers in sync with `position_bar` in src-tauri/src/lib.rs. */
 #wrap {
   display: inline-block;
-  padding: 16px;
+  padding: 52px 18px 16px;
 }
 
 .bar {
@@ -139,6 +149,51 @@ body {
   margin: 0 4px;
   background: var(--divider);
   flex: none;
+}
+
+/* custom tooltip */
+.act .tip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 13px);
+  transform: translateX(-50%) translateY(5px) scale(0.92);
+  transform-origin: 50% 100%;
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+  padding: 5px 11px 5px;
+  border-radius: 9px;
+  background: var(--tip-bg);
+  color: var(--tip-fg);
+  border: 1px solid var(--tip-border);
+  box-shadow: var(--tip-shadow);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.03em;
+  z-index: 20;
+  transition: opacity 0.1s ease, transform 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.25);
+}
+
+.act .tip::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  width: 8px;
+  height: 8px;
+  background: var(--tip-bg);
+  border-right: 1px solid var(--tip-border);
+  border-bottom: 1px solid var(--tip-border);
+  border-bottom-right-radius: 2px;
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.act:hover .tip,
+.act:focus-visible .tip {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0) scale(1);
+  transition-delay: 0.16s;
 }
 
 .info {
