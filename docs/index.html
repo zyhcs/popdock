@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PopDock — Windows 上的 PopClip 替代品</title>
+  <meta name="description" content="PopDock 是一款 Windows 划词增强工具：选中任意文字，即刻唤出高颜值动作栏，支持复制、搜索、翻译、朗读、改大小写、字数统计等，完全可自定义。" />
+  <link rel="icon" type="image/png" href="assets/logo.png" />
+  <style>
+    :root {
+      --bg: #0b0c10;
+      --bg-2: #12141a;
+      --card: #161922;
+      --card-2: #1c1f29;
+      --text: #f1f3f7;
+      --muted: #a0a8b8;
+      --accent: #8b5cf6;
+      --accent-2: #ec4899;
+      --border: rgba(255,255,255,0.08);
+      --radius: 18px;
+      --shadow: 0 24px 80px rgba(0,0,0,0.45);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 0 24px; }
+    header {
+      padding: 72px 0 56px;
+      text-align: center;
+      background: radial-gradient(ellipse at 50% 0%, rgba(139,92,246,0.18), transparent 55%);
+    }
+    .logo {
+      width: 88px; height: 88px; margin: 0 auto 22px;
+      border-radius: 22px;
+      background: linear-gradient(135deg, #6366f1, #a855f7 55%, #ec4899);
+      display: grid; place-items: center;
+      box-shadow: 0 16px 40px rgba(139,92,246,0.35);
+    }
+    .logo svg { width: 46px; height: 46px; color: #fff; }
+    h1 { font-size: 44px; margin: 0 0 12px; letter-spacing: -0.5px; }
+    .tagline { color: var(--muted); font-size: 18px; max-width: 620px; margin: 0 auto 32px; }
+    .badges { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-bottom: 28px; }
+    .badge {
+      padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 500;
+      background: var(--card); border: 1px solid var(--border); color: var(--muted);
+    }
+    .actions { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 14px 26px; border-radius: 12px; font-size: 16px; font-weight: 600;
+      transition: transform .12s, box-shadow .12s;
+    }
+    .btn:hover { transform: translateY(-1px); text-decoration: none; }
+    .btn.primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #fff; box-shadow: 0 12px 34px rgba(139,92,246,0.32);
+    }
+    .btn.secondary {
+      background: var(--card); color: var(--text); border: 1px solid var(--border);
+    }
+    .btn svg { width: 18px; height: 18px; }
+    .note { margin-top: 16px; color: var(--muted); font-size: 13px; }
+    main .wrap > section { margin: 72px 0; }
+    h2 { font-size: 28px; margin: 0 0 18px; text-align: center; }
+    .subtitle { text-align: center; color: var(--muted); margin-top: -10px; margin-bottom: 32px; }
+    .features {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px;
+    }
+    .feature {
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 22px; transition: transform .12s, background .12s;
+    }
+    .feature:hover { transform: translateY(-3px); background: var(--card-2); }
+    .feature .icon {
+      width: 40px; height: 40px; border-radius: 11px;
+      background: linear-gradient(135deg, rgba(139,92,246,0.22), rgba(236,72,153,0.18));
+      display: grid; place-items: center; margin-bottom: 14px;
+    }
+    .feature .icon svg { width: 22px; height: 22px; color: #c4b5fd; }
+    .feature h3 { margin: 0 0 8px; font-size: 17px; }
+    .feature p { margin: 0; color: var(--muted); font-size: 14px; }
+    .screenshots { display: grid; gap: 24px; }
+    .shot {
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+      overflow: hidden; box-shadow: var(--shadow);
+    }
+    .shot img { width: 100%; display: block; }
+    .shot figcaption { padding: 14px 18px; color: var(--muted); font-size: 14px; }
+    .download {
+      background: linear-gradient(180deg, var(--card), var(--bg-2));
+      border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 32px; text-align: center;
+    }
+    .download h2 { margin-bottom: 8px; }
+    .download p { color: var(--muted); margin-bottom: 24px; }
+    .dl-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 22px; max-width: 540px; margin: 0 auto; text-align: left;
+    }
+    .dl-card .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    .dl-card .file { font-weight: 600; }
+    .dl-card .meta { color: var(--muted); font-size: 13px; }
+    footer { text-align: center; padding: 40px 0 60px; color: var(--muted); font-size: 14px; }
+    @media (max-width: 640px) {
+      h1 { font-size: 32px; }
+      .btn { width: 100%; justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <div class="logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v3a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 9.5v-3Z" />
+          <path d="M8 19h8M12 12v7" />
+        </svg>
+      </div>
+      <h1>PopDock</h1>
+      <p class="tagline">选中文字，即刻唤出动作栏。Windows 上的 PopClip 替代品，更快、更好看、更可自定义。</p>
+      <div class="badges">
+        <span class="badge">Rust + Tauri v2</span>
+        <span class="badge">Windows 10/11</span>
+        <span class="badge">免费开源 · MIT</span>
+      </div>
+      <div class="actions">
+        <a id="download-link" class="btn primary" href="#download">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          立即下载
+        </a>
+        <a class="btn secondary" href="https://github.com/zyhcs/popdock" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.09 3.29 9.4 7.86 10.93.58.11.79-.25.79-.56v-2.18c-3.2.69-3.87-1.54-3.87-1.54-.52-1.32-1.28-1.67-1.28-1.67-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11.1 11.1 0 0 1 5.82 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.8 1.19 1.83 1.19 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.68.8.56C20.71 21.4 24 17.09 24 12c0-6.35-5.15-11.5-11.5-11.5Z"/></svg>
+          GitHub 仓库
+        </a>
+      </div>
+      <p class="note">最新版本：v0.2.0 · 支持 Windows 10/11 · 安装包约 1.3 MB</p>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <div class="wrap">
+        <h2>它能做什么</h2>
+        <p class="subtitle">在任何应用中划选文字，松开鼠标即可获得一行动作按钮。</p>
+        <div class="features">
+          <div class="feature">
+            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></div>
+            <h3>复制 / 剪切 / 粘贴</h3>
+            <p>无需回到菜单栏，一键完成剪贴板操作。</p>
+          </div>
+          <div class="feature">
+            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg></div>
+            <h3>搜索与翻译</h3>
+            <p>内置 Bing / Google / Baidu / DuckDuckGo 和翻译入口，一键跳转浏览器。</p>
+          </div>
+          <div class="feature">
+            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v4"/></svg></div>
+            <h3>朗读与文本处理</h3>
+            <p>系统语音朗读、大小写转换、整理空白、字数统计，随叫随到。</p>
+          </div>
+          <div class="feature">
+            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></div>
+            <h3>任意拖拽排序</h3>
+            <p>设置页按住动作左侧手柄即可拖动，气泡、插入线、自动滚动一应俱全。</p>
+          </div>
+          <div class="feature">
+            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></div>
+            <h3>位置可配置</h3>
+            <p>动作栏可固定在光标上方、下方或自动避让；提示气泡也能上下切换。</p>
+          </div>
+          <div class="feature">
+            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></svg></div>
+            <h3>轻量高性能</h3>
+            <p>基于 Rust + Tauri v2，内存占用仅约 25 MB，启动快、不占托盘空间。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <h2>界面预览</h2>
+        <p class="subtitle">毛玻璃动作栏、自定义悬停气泡、完整的设置面板。</p>
+        <div class="screenshots">
+          <figure class="shot">
+            <img src="assets/screenshot-bar.png" alt="PopDock 动作栏与悬停气泡" loading="lazy" />
+            <figcaption>划选文本后弹出的动作栏，悬停按钮显示自绘气泡。</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/screenshot-reorder.png" alt="拖拽排序动作" loading="lazy" />
+            <figcaption>设置页拖拽「字数统计」到「整理文本」之前，显示插入线与跟随浮标。</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/screenshot-settings.png" alt="PopDock 设置面板" loading="lazy" />
+            <figcaption>支持主题、动作栏位置、提示气泡位置、触发方式与动作排序。</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section id="download">
+      <div class="wrap">
+        <div class="download">
+          <h2>下载 PopDock</h2>
+          <p>选择适合你的安装方式，下载即用。</p>
+          <div class="dl-card">
+            <div class="row">
+              <div>
+                <div class="file">PopDock_0.2.0_x64-setup.exe</div>
+                <div class="meta">Windows 10/11 · NSIS 安装包 · 约 1.3 MB · 推荐</div>
+              </div>
+              <a id="setup-link" class="btn primary" href="https://github.com/zyhcs/popdock/releases/latest/download/PopDock_0.2.0_x64-setup.exe">
+                下载安装包
+              </a>
+            </div>
+          </div>
+          <p class="note">也可在 <a href="https://github.com/zyhcs/popdock/releases">Releases 页面</a> 查看所有历史版本。</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p>© 2026 zyhcs · 使用 <a href="https://github.com/zyhcs/popdock/blob/main/LICENSE" target="_blank" rel="noopener">MIT 协议</a> 开源</p>
+      <p>Made with Rust + Tauri v2</p>
+    </div>
+  </footer>
+
+  <script>
+    (function() {
+      const latest = 'https://github.com/zyhcs/popdock/releases/latest/download/PopDock_0.2.0_x64-setup.exe';
+      document.getElementById('download-link').href = latest;
+      document.getElementById('setup-link').href = latest;
+    })();
+  </script>
+</body>
+</html>

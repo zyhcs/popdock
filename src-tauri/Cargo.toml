@@ -1,9 +1,11 @@
 [package]
 name = "popdock"
-version = "0.1.0"
+version = "0.2.0"
 description = "PopClip-style selection action bar for Windows"
 authors = ["zyhcs"]
 edition = "2021"
+license = "MIT"
+repository = "https://github.com/zyhcs/popdock"
 
 [lib]
 name = "popdock_lib"
