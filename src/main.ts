@@ -36,10 +36,34 @@ function applyTheme() {
   document.documentElement.dataset.theme = resolveTheme(config.theme);
 }
 
-/** Layout switches driven by config (tooltip side changes reserved padding). */
-function applyLayout() {
-  document.documentElement.dataset.tip =
-    config.tooltip_position === "below" ? "below" : "above";
+function clampNum(v: number, min: number, max: number, fallback: number): number {
+  const n = Number.isFinite(v) ? v : fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+/** Layout, size, colour and animation switches driven by config. */
+function applyAppearance() {
+  const root = document.documentElement;
+  root.dataset.tip = config.tooltip_position === "below" ? "below" : "above";
+  root.dataset.barAnim = config.bar_animation || "pop";
+  root.dataset.hover = config.hover_animation || "highlight";
+  root.dataset.tipAnim = config.tooltip_animation || "pop";
+
+  const icon = clampNum(config.icon_size ?? 19, 12, 30, 19);
+  const font = clampNum(config.font_size ?? 13, 10, 20, 13);
+  const pad = clampNum(config.bar_padding ?? 6, 0, 16, 6);
+  root.style.setProperty("--icon-size", `${icon}px`);
+  root.style.setProperty("--font-size", `${font}px`);
+  root.style.setProperty("--bar-pad", `${pad}px`);
+
+  const accent = (config.accent_color || "").trim();
+  if (/^#[0-9a-fA-F]{6}$/.test(accent)) {
+    root.style.setProperty("--accent", accent);
+    root.style.setProperty("--hover", "color-mix(in srgb, var(--accent) 24%, transparent)");
+  } else {
+    root.style.removeProperty("--accent");
+    root.style.removeProperty("--hover");
+  }
 }
 
 async function refreshConfig() {
@@ -49,7 +73,7 @@ async function refreshConfig() {
     config = DEFAULT_CONFIG;
   }
   applyTheme();
-  applyLayout();
+  applyAppearance();
 }
 
 /** Ask the Rust side to resize + position the window around the rendered bar. */
@@ -167,7 +191,7 @@ void listen<{ text: string }>("selection", (e) => {
   currentText = e.payload.text;
   dlog(`selection event received: ${currentText.length} chars`);
   applyTheme();
-  applyLayout();
+  applyAppearance();
   renderBar(currentText);
 });
 

@@ -10,11 +10,15 @@
   --divider: rgba(255, 255, 255, 0.12);
   --accent: #8b93ff;
   --ok: #4ade80;
-  --dot: #8b93ff;
+  --dot: var(--accent);
   --tip-bg: rgba(30, 30, 38, 0.97);
   --tip-fg: #f4f4f8;
   --tip-border: rgba(255, 255, 255, 0.14);
   --tip-shadow: 0 10px 24px rgba(0, 0, 0, 0.42), 0 2px 6px rgba(0, 0, 0, 0.32);
+  /* Appearance settings (overridden inline by main.ts). */
+  --icon-size: 19px;
+  --font-size: 13px;
+  --bar-pad: 6px;
 }
 
 :root[data-theme="light"] {
@@ -29,7 +33,7 @@
   --divider: rgba(0, 0, 0, 0.1);
   --accent: #5b63f0;
   --ok: #16a34a;
-  --dot: #5b63f0;
+  --dot: var(--accent);
   --tip-bg: rgba(255, 255, 255, 0.98);
   --tip-fg: #1c1c1e;
   --tip-border: rgba(0, 0, 0, 0.08);
@@ -71,7 +75,7 @@ html[data-tip="below"] #wrap {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  padding: 6px;
+  padding: var(--bar-pad);
   border-radius: 16px;
   background: var(--bar-bg);
   border: 1px solid var(--bar-border);
@@ -81,6 +85,7 @@ html[data-tip="below"] #wrap {
   color: var(--fg);
 }
 
+/* ---- bar appear animations (config: bar_animation) ---- */
 .bar.anim {
   animation: pop-in 150ms cubic-bezier(0.2, 0.9, 0.3, 1.18);
 }
@@ -96,10 +101,78 @@ html[data-tip="below"] #wrap {
   }
 }
 
+@keyframes bar-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes bar-slide {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes bar-zoom {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes bar-bounce {
+  0% {
+    opacity: 0;
+    transform: scale(0.78);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.07);
+  }
+  78% {
+    transform: scale(0.97);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+html[data-bar-anim="fade"] .bar.anim {
+  animation: bar-fade 160ms ease-out;
+}
+
+html[data-bar-anim="slide"] .bar.anim {
+  animation: bar-slide 190ms cubic-bezier(0.2, 0.9, 0.3, 1.1);
+}
+
+html[data-bar-anim="zoom"] .bar.anim {
+  animation: bar-zoom 170ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+html[data-bar-anim="bounce"] .bar.anim {
+  animation: bar-bounce 320ms cubic-bezier(0.3, 0.9, 0.4, 1);
+}
+
+html[data-bar-anim="none"] .bar.anim {
+  animation: none;
+}
+
 .act {
   position: relative;
-  width: 38px;
-  height: 38px;
+  width: calc(var(--icon-size) + 18px);
+  height: calc(var(--icon-size) + 18px);
   padding: 0;
   border: 0;
   border-radius: 11px;
@@ -109,19 +182,20 @@ html[data-tip="below"] #wrap {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background-color 0.12s ease, transform 0.12s ease, color 0.12s ease;
+  transition: background-color 0.12s ease, transform 0.14s ease, color 0.12s ease,
+    box-shadow 0.14s ease;
   -webkit-app-region: no-drag;
 }
 
 .act svg {
-  width: 19px;
-  height: 19px;
+  width: var(--icon-size);
+  height: var(--icon-size);
   display: block;
   pointer-events: none;
 }
 
 .act .txt {
-  font-size: 13px;
+  font-size: var(--font-size);
   font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1;
@@ -134,6 +208,32 @@ html[data-tip="below"] #wrap {
 
 .act:active {
   transform: scale(0.88);
+}
+
+/* hover effects (config: hover_animation) */
+html[data-hover="none"] .act:hover {
+  background: transparent;
+}
+
+html[data-hover="lift"] .act:hover {
+  transform: translateY(-2px);
+}
+
+html[data-hover="lift"] .act:active {
+  transform: translateY(0) scale(0.9);
+}
+
+html[data-hover="glow"] .act:hover {
+  box-shadow: 0 0 0 1px var(--accent),
+    0 0 12px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+html[data-hover="scale"] .act:hover {
+  transform: scale(1.12);
+}
+
+html[data-hover="scale"] .act:active {
+  transform: scale(0.94);
 }
 
 .act.busy {
@@ -152,18 +252,19 @@ html[data-tip="below"] #wrap {
 
 .sep {
   width: 1px;
-  height: 20px;
+  height: calc(var(--icon-size) * 1.05);
   margin: 0 4px;
   background: var(--divider);
   flex: none;
 }
 
-/* custom tooltip */
+/* ---- custom tooltip ---- */
 .act .tip {
+  --tip-y: 5px;
   position: absolute;
   left: 50%;
   bottom: calc(100% + 13px);
-  transform: translateX(-50%) translateY(5px) scale(0.92);
+  transform: translateX(-50%) translateY(var(--tip-y)) scale(0.92);
   transform-origin: 50% 100%;
   opacity: 0;
   pointer-events: none;
@@ -205,9 +306,9 @@ html[data-tip="below"] #wrap {
 
 /* tooltip below the bar */
 html[data-tip="below"] .act .tip {
+  --tip-y: -5px;
   bottom: auto;
   top: calc(100% + 13px);
-  transform: translateX(-50%) translateY(-5px) scale(0.92);
   transform-origin: 50% 0;
 }
 
@@ -222,19 +323,47 @@ html[data-tip="below"] .act .tip::after {
   border-top-left-radius: 2px;
 }
 
-html[data-tip="below"] .act:hover .tip,
-html[data-tip="below"] .act:focus-visible .tip {
-  transform: translateX(-50%) translateY(0) scale(1);
+/* tooltip animations (config: tooltip_animation; default = pop) */
+html[data-tip-anim="fade"] .act .tip {
+  transform: translateX(-50%);
+  transition: opacity 0.16s ease;
+}
+
+html[data-tip-anim="fade"] .act:hover .tip,
+html[data-tip-anim="fade"] .act:focus-visible .tip {
+  transform: translateX(-50%);
+}
+
+html[data-tip-anim="slide"] .act .tip {
+  transform: translateX(-50%) translateY(var(--tip-y));
+  transition: opacity 0.14s ease, transform 0.18s ease;
+}
+
+html[data-tip-anim="slide"] .act:hover .tip,
+html[data-tip-anim="slide"] .act:focus-visible .tip {
+  transform: translateX(-50%) translateY(0);
+}
+
+html[data-tip-anim="none"] .act .tip {
+  transform: translateX(-50%);
+  transition: none;
+}
+
+html[data-tip-anim="none"] .act:hover .tip,
+html[data-tip-anim="none"] .act:focus-visible .tip {
+  transform: translateX(-50%);
+  transition: none;
+  transition-delay: 0s;
 }
 
 .info {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 38px;
+  height: calc(var(--icon-size) + 18px);
   padding: 0 12px;
   color: var(--fg);
-  font-size: 13px;
+  font-size: var(--font-size);
   font-weight: 500;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -252,6 +381,6 @@ html[data-tip="below"] .act:focus-visible .tip {
 
 @media (prefers-reduced-motion: reduce) {
   .bar.anim {
-    animation: none;
+    animation: none !important;
   }
 }

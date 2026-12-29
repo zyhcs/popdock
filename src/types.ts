@@ -23,6 +23,25 @@ export interface Config {
   auto_check_update: boolean;
   /** Config schema revision used for one-time migrations. */
   config_rev: number;
+  /** Record copy / paste / link actions in the history panel. */
+  history_enabled: boolean;
+  /** Days to keep history entries. */
+  history_retention_days: number;
+  /** Maximum number of history entries to keep. */
+  history_max_entries: number;
+  /** Custom history directory; empty = `<install dir>/history`. */
+  history_dir: string;
+  /** Icon size in CSS pixels. */
+  icon_size: number;
+  /** Font size for text-based action icons. */
+  font_size: number;
+  /** Inner padding between icons and the bar border. */
+  bar_padding: number;
+  /** Accent colour "#rrggbb"; empty follows the theme default. */
+  accent_color: string;
+  bar_animation: string;
+  hover_animation: string;
+  tooltip_animation: string;
 }
 
 export const DEFAULT_CONFIG: Config = {
@@ -52,4 +71,15 @@ export const DEFAULT_CONFIG: Config = {
   tooltip_position: "above",
   auto_check_update: true,
   config_rev: 2,
+  history_enabled: true,
+  history_retention_days: 30,
+  history_max_entries: 1000,
+  history_dir: "",
+  icon_size: 19,
+  font_size: 13,
+  bar_padding: 6,
+  accent_color: "",
+  bar_animation: "pop",
+  hover_animation: "highlight",
+  tooltip_animation: "pop",
 };

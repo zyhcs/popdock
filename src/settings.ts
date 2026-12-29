@@ -346,6 +346,8 @@ function renderActions() {
 
 function renderAll() {
   renderTheme();
+  renderAppearance();
+  renderHistory();
   renderPositions();
   renderTriggers();
   renderActions();
@@ -358,6 +360,7 @@ themeSeg.addEventListener("click", (e) => {
   if (!btn) return;
   config.theme = btn.dataset.value as ThemeMode;
   renderTheme();
+  renderAppearance();
   markDirty();
 });
 
@@ -412,8 +415,18 @@ translateSelect.addEventListener("change", () => {
 saveBtn.addEventListener("click", async () => {
   saveBtn.disabled = true;
   try {
+    // Normalise numbers / paths before persisting.
+    config.history_dir = (config.history_dir || "").trim();
+    config.history_retention_days = clampInt(config.history_retention_days, 1, 3650, 30);
+    config.history_max_entries = clampInt(config.history_max_entries, 10, 100000, 1000);
+    config.icon_size = clampInt(config.icon_size, 12, 30, 19);
+    config.font_size = clampInt(config.font_size, 10, 20, 13);
+    config.bar_padding = clampInt(config.bar_padding, 0, 16, 6);
     config.enabled_actions = order.filter((id) => enabledSet().has(id));
     await invoke("save_config", { config });
+    renderHistory();
+    renderAppearance();
+    void refreshHistoryInfo();
     setStatus("已保存", "saved");
     window.setTimeout(() => {
       if (statusEl.textContent === "已保存") setStatus("");
@@ -700,6 +713,531 @@ async function initUpdate() {
   }
 }
 
+// --- appearance: sizes, colours, animations & presets ---------------------
+
+interface Preset {
+  id: string;
+  name: string;
+  desc: string;
+  dot: string;
+  icon_size: number;
+  font_size: number;
+  bar_padding: number;
+  accent_color: string;
+  bar_animation: string;
+  hover_animation: string;
+  tooltip_animation: string;
+}
+
+const PRESETS: Preset[] = [
+  {
+    id: "classic",
+    name: "经典默认",
+    desc: "标准尺寸 · 主题靛蓝 · 弹出高亮",
+    dot: "#5b63f0",
+    icon_size: 19,
+    font_size: 13,
+    bar_padding: 6,
+    accent_color: "",
+    bar_animation: "pop",
+    hover_animation: "highlight",
+    tooltip_animation: "pop",
+  },
+  {
+    id: "compact",
+    name: "紧凑小巧",
+    desc: "小图标 · 窄边距 · 快速淡入",
+    dot: "#0ea5e9",
+    icon_size: 15,
+    font_size: 11,
+    bar_padding: 3,
+    accent_color: "#0ea5e9",
+    bar_animation: "fade",
+    hover_animation: "highlight",
+    tooltip_animation: "fade",
+  },
+  {
+    id: "large",
+    name: "大图标",
+    desc: "大尺寸 · 暖橙强调 · 回弹上浮",
+    dot: "#f59e0b",
+    icon_size: 25,
+    font_size: 16,
+    bar_padding: 9,
+    accent_color: "#f59e0b",
+    bar_animation: "bounce",
+    hover_animation: "lift",
+    tooltip_animation: "slide",
+  },
+  {
+    id: "neon",
+    name: "霓虹光晕",
+    desc: "紫青霓虹 · 光晕悬停 · 缩放",
+    dot: "#a855f7",
+    icon_size: 20,
+    font_size: 14,
+    bar_padding: 7,
+    accent_color: "#a855f7",
+    bar_animation: "zoom",
+    hover_animation: "glow",
+    tooltip_animation: "pop",
+  },
+  {
+    id: "minimal",
+    name: "极简静默",
+    desc: "无动画 · 石墨灰 · 安静克制",
+    dot: "#64748b",
+    icon_size: 18,
+    font_size: 13,
+    bar_padding: 5,
+    accent_color: "#64748b",
+    bar_animation: "none",
+    hover_animation: "none",
+    tooltip_animation: "none",
+  },
+  {
+    id: "vivid",
+    name: "活力青绿",
+    desc: "青绿强调 · 上滑出现 · 放大悬停",
+    dot: "#10b981",
+    icon_size: 21,
+    font_size: 14,
+    bar_padding: 7,
+    accent_color: "#10b981",
+    bar_animation: "slide",
+    hover_animation: "scale",
+    tooltip_animation: "slide",
+  },
+];
+
+const SWATCHES = [
+  "",
+  "#5b63f0",
+  "#0ea5e9",
+  "#10b981",
+  "#f59e0b",
+  "#ef4444",
+  "#ec4899",
+  "#a855f7",
+  "#64748b",
+];
+
+const BAR_ANIMS = ["pop", "fade", "slide", "zoom", "bounce", "none"];
+const HOVER_ANIMS = ["highlight", "lift", "glow", "scale", "none"];
+const TIP_ANIMS = ["pop", "fade", "slide", "none"];
+
+const previewEl = $<HTMLDivElement>("preview");
+const pBar = $<HTMLDivElement>("p-bar");
+const presetGrid = $<HTMLDivElement>("preset-grid");
+const previewPlay = $<HTMLButtonElement>("preview-play");
+const iconInput = $<HTMLInputElement>("icon-size");
+const iconVal = $<HTMLSpanElement>("icon-size-val");
+const fontInput = $<HTMLInputElement>("font-size");
+const fontVal = $<HTMLSpanElement>("font-size-val");
+const padInput = $<HTMLInputElement>("bar-padding");
+const padVal = $<HTMLSpanElement>("bar-padding-val");
+const accentInput = $<HTMLInputElement>("accent-color");
+const accentHex = $<HTMLSpanElement>("accent-hex");
+const swatchesEl = $<HTMLDivElement>("swatches");
+const barAnimSeg = $<HTMLDivElement>("bar-anim-seg");
+const hoverAnimSeg = $<HTMLDivElement>("hover-anim-seg");
+const tipAnimSeg = $<HTMLDivElement>("tip-anim-seg");
+
+function clampInt(v: number, min: number, max: number, fallback: number): number {
+  const n = Number.isFinite(v) ? Math.round(v) : fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+function validHex(color: string): string {
+  const c = (color || "").trim();
+  return /^#[0-9a-fA-F]{6}$/.test(c) ? c.toLowerCase() : "";
+}
+
+function resolvedPreviewTheme(): "dark" | "light" {
+  if (config.theme === "dark" || config.theme === "light") return config.theme;
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function currentAccent(theme: "dark" | "light"): string {
+  return validHex(config.accent_color) || (theme === "dark" ? "#8b93ff" : "#5b63f0");
+}
+
+function presetMatches(p: Preset): boolean {
+  return (
+    clampInt(config.icon_size, 12, 30, 19) === p.icon_size &&
+    clampInt(config.font_size, 10, 20, 13) === p.font_size &&
+    clampInt(config.bar_padding, 0, 16, 6) === p.bar_padding &&
+    validHex(config.accent_color) === validHex(p.accent_color) &&
+    (config.bar_animation || "pop") === p.bar_animation &&
+    (config.hover_animation || "highlight") === p.hover_animation &&
+    (config.tooltip_animation || "pop") === p.tooltip_animation
+  );
+}
+
+function buildPresets() {
+  presetGrid.innerHTML = "";
+  for (const p of PRESETS) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "preset";
+    btn.dataset.id = p.id;
+
+    const head = document.createElement("div");
+    head.className = "preset-head";
+    const dot = document.createElement("span");
+    dot.className = "preset-dot";
+    dot.style.background = p.accent_color || "linear-gradient(135deg, #6366f1, #a855f7)";
+    const name = document.createElement("span");
+    name.textContent = p.name;
+    head.append(dot, name);
+
+    const desc = document.createElement("div");
+    desc.className = "preset-desc";
+    desc.textContent = p.desc;
+
+    const meta = document.createElement("div");
+    meta.className = "preset-meta";
+    meta.textContent = `图标 ${p.icon_size}px · 字号 ${p.font_size}px · 边距 ${p.bar_padding}px`;
+
+    btn.append(head, desc, meta);
+    btn.addEventListener("click", () => applyPreset(p));
+    presetGrid.appendChild(btn);
+  }
+}
+
+function buildSwatches() {
+  swatchesEl.innerHTML = "";
+  for (const color of SWATCHES) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "swatch" + (color ? "" : " default");
+    b.dataset.color = color;
+    b.title = color ? color : "跟随主题默认";
+    b.setAttribute("aria-label", color ? `强调色 ${color}` : "跟随主题默认");
+    if (color) b.style.background = color;
+    b.addEventListener("click", () => {
+      config.accent_color = color;
+      renderAppearance();
+      markDirty();
+    });
+    swatchesEl.appendChild(b);
+  }
+}
+
+function playPreview() {
+  pBar.classList.remove("anim");
+  void pBar.offsetWidth;
+  pBar.classList.add("anim");
+}
+
+function applyPreset(p: Preset) {
+  config.icon_size = p.icon_size;
+  config.font_size = p.font_size;
+  config.bar_padding = p.bar_padding;
+  config.accent_color = p.accent_color;
+  config.bar_animation = p.bar_animation;
+  config.hover_animation = p.hover_animation;
+  config.tooltip_animation = p.tooltip_animation;
+  renderAppearance();
+  playPreview();
+  markDirty();
+  setStatus(`已套用「${p.name}」预设，记得点击保存`, "dirty");
+}
+
+function setSeg(seg: HTMLDivElement, value: string) {
+  for (const btn of seg.querySelectorAll<HTMLButtonElement>("button[data-value]")) {
+    const on = btn.dataset.value === value;
+    btn.classList.toggle("active", on);
+    btn.setAttribute("aria-checked", String(on));
+  }
+}
+
+function renderAppearance() {
+  const icon = clampInt(config.icon_size, 12, 30, 19);
+  const font = clampInt(config.font_size, 10, 20, 13);
+  const pad = clampInt(config.bar_padding, 0, 16, 6);
+  const barAnim = BAR_ANIMS.includes(config.bar_animation) ? config.bar_animation : "pop";
+  const hoverAnim = HOVER_ANIMS.includes(config.hover_animation)
+    ? config.hover_animation
+    : "highlight";
+  const tipAnim = TIP_ANIMS.includes(config.tooltip_animation) ? config.tooltip_animation : "pop";
+
+  iconInput.value = String(icon);
+  iconVal.textContent = `${icon} px`;
+  fontInput.value = String(font);
+  fontVal.textContent = `${font} px`;
+  padInput.value = String(pad);
+  padVal.textContent = `${pad} px`;
+
+  const theme = resolvedPreviewTheme();
+  const accent = currentAccent(theme);
+  previewEl.dataset.theme = theme;
+  previewEl.dataset.anim = barAnim;
+  previewEl.dataset.hover = hoverAnim;
+  previewEl.dataset.tipAnim = tipAnim;
+  previewEl.style.setProperty("--p-icon", `${icon}px`);
+  previewEl.style.setProperty("--p-font", `${font}px`);
+  previewEl.style.setProperty("--p-pad", `${pad}px`);
+  previewEl.style.setProperty("--p-accent", accent);
+  previewEl.style.setProperty("--p-hover", "color-mix(in srgb, var(--p-accent) 24%, transparent)");
+
+  const custom = validHex(config.accent_color);
+  accentInput.value = accent;
+  accentHex.textContent = custom ? custom.toUpperCase() : "默认";
+  for (const sw of swatchesEl.querySelectorAll<HTMLButtonElement>(".swatch")) {
+    sw.classList.toggle("active", (sw.dataset.color || "") === custom);
+  }
+  for (const p of PRESETS) {
+    const btn = presetGrid.querySelector<HTMLButtonElement>(`.preset[data-id="${p.id}"]`);
+    btn?.classList.toggle("active", presetMatches(p));
+  }
+
+  setSeg(barAnimSeg, barAnim);
+  setSeg(hoverAnimSeg, hoverAnim);
+  setSeg(tipAnimSeg, tipAnim);
+}
+
+iconInput.addEventListener("input", () => {
+  config.icon_size = clampInt(Number(iconInput.value), 12, 30, 19);
+  renderAppearance();
+  markDirty();
+});
+
+fontInput.addEventListener("input", () => {
+  config.font_size = clampInt(Number(fontInput.value), 10, 20, 13);
+  renderAppearance();
+  markDirty();
+});
+
+padInput.addEventListener("input", () => {
+  config.bar_padding = clampInt(Number(padInput.value), 0, 16, 6);
+  renderAppearance();
+  markDirty();
+});
+
+accentInput.addEventListener("input", () => {
+  config.accent_color = accentInput.value;
+  renderAppearance();
+  markDirty();
+});
+
+barAnimSeg.addEventListener("click", (e) => {
+  const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-value]");
+  if (!btn) return;
+  config.bar_animation = btn.dataset.value || "pop";
+  renderAppearance();
+  playPreview();
+  markDirty();
+});
+
+hoverAnimSeg.addEventListener("click", (e) => {
+  const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-value]");
+  if (!btn) return;
+  config.hover_animation = btn.dataset.value || "highlight";
+  renderAppearance();
+  markDirty();
+});
+
+tipAnimSeg.addEventListener("click", (e) => {
+  const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-value]");
+  if (!btn) return;
+  config.tooltip_animation = btn.dataset.value || "pop";
+  renderAppearance();
+  markDirty();
+});
+
+previewPlay.addEventListener("click", playPreview);
+
+window
+  .matchMedia("(prefers-color-scheme: dark)")
+  .addEventListener("change", () => {
+    if (config.theme === "auto") renderAppearance();
+  });
+
+// --- history settings -----------------------------------------------------
+
+const historyEnabled = $<HTMLInputElement>("history-enabled");
+const historyDays = $<HTMLInputElement>("history-days");
+const historyMax = $<HTMLInputElement>("history-max");
+const historyDirInput = $<HTMLInputElement>("history-dir");
+const historyDirHint = $<HTMLDivElement>("history-dir-hint");
+const historyCount = $<HTMLSpanElement>("history-count");
+const historyStatus = $<HTMLDivElement>("history-status");
+const historyBrowse = $<HTMLButtonElement>("history-browse");
+const historyResetDir = $<HTMLButtonElement>("history-reset-dir");
+const historyOpenDir = $<HTMLButtonElement>("history-open-dir");
+const historyView = $<HTMLButtonElement>("history-view");
+const historyClear = $<HTMLButtonElement>("history-clear");
+
+let defaultHistoryDir = "";
+let effectiveHistoryDir = "";
+let historyClearArmed = false;
+let historyClearTimer: number | undefined;
+
+function setHistoryStatus(text: string, kind: "" | "ok" | "err" = "") {
+  historyStatus.textContent = text;
+  historyStatus.className = "hint" + (kind ? " " + kind : "");
+}
+
+function updateHistoryDirHint() {
+  const custom = (historyDirInput.value || "").trim();
+  if (custom) {
+    historyDirHint.textContent = `自定义：${custom}`;
+  } else {
+    historyDirHint.textContent = defaultHistoryDir
+      ? `默认：${defaultHistoryDir}`
+      : "默认：安装目录下的 history 文件夹";
+  }
+  historyDirHint.title = custom || defaultHistoryDir;
+}
+
+function renderHistory() {
+  historyEnabled.checked = config.history_enabled;
+  historyDays.value = String(config.history_retention_days);
+  historyMax.value = String(config.history_max_entries);
+  historyDirInput.value = config.history_dir || "";
+  updateHistoryDirHint();
+  const disabled = !config.history_enabled;
+  for (const el of [historyDays, historyMax, historyDirInput, historyBrowse, historyResetDir]) {
+    el.disabled = disabled;
+  }
+}
+
+async function refreshHistoryCount() {
+  try {
+    const list = await invoke<unknown[]>("history_list");
+    historyCount.textContent = `${list.length} 条`;
+  } catch {
+    // keep the previous count
+  }
+}
+
+async function refreshHistoryInfo() {
+  try {
+    defaultHistoryDir = await invoke<string>("history_default_dir");
+  } catch {
+    defaultHistoryDir = "";
+  }
+  try {
+    effectiveHistoryDir = await invoke<string>("history_dir");
+  } catch {
+    effectiveHistoryDir = "";
+  }
+  updateHistoryDirHint();
+  void refreshHistoryCount();
+}
+
+function disarmHistoryClear() {
+  historyClearArmed = false;
+  window.clearTimeout(historyClearTimer);
+  historyClear.classList.remove("armed");
+  historyClear.textContent = "清空历史记录";
+}
+
+historyEnabled.addEventListener("change", () => {
+  config.history_enabled = historyEnabled.checked;
+  renderHistory();
+  markDirty();
+});
+
+historyDays.addEventListener("input", () => {
+  const n = Number(historyDays.value);
+  if (!Number.isFinite(n) || historyDays.value === "") return;
+  config.history_retention_days = clampInt(n, 1, 3650, 30);
+  markDirty();
+});
+
+historyDays.addEventListener("blur", () => {
+  config.history_retention_days = clampInt(
+    Number(historyDays.value),
+    1,
+    3650,
+    30,
+  );
+  historyDays.value = String(config.history_retention_days);
+});
+
+historyMax.addEventListener("input", () => {
+  const n = Number(historyMax.value);
+  if (!Number.isFinite(n) || historyMax.value === "") return;
+  config.history_max_entries = clampInt(n, 10, 100000, 1000);
+  markDirty();
+});
+
+historyMax.addEventListener("blur", () => {
+  config.history_max_entries = clampInt(Number(historyMax.value), 10, 100000, 1000);
+  historyMax.value = String(config.history_max_entries);
+});
+
+historyDirInput.addEventListener("input", () => {
+  config.history_dir = historyDirInput.value;
+  updateHistoryDirHint();
+  markDirty();
+});
+
+historyBrowse.addEventListener("click", async () => {
+  historyBrowse.disabled = true;
+  try {
+    const initial = (config.history_dir || "").trim() || effectiveHistoryDir || defaultHistoryDir;
+    const picked = await invoke<string | null>("pick_folder", {
+      initial: initial || null,
+    });
+    if (picked) {
+      config.history_dir = picked;
+      historyDirInput.value = picked;
+      updateHistoryDirHint();
+      markDirty();
+      setHistoryStatus("已选择新的存储目录，点击「保存设置」后生效", "");
+    }
+  } catch (err) {
+    setHistoryStatus(`无法打开目录选择器：${String(err)}`, "err");
+  } finally {
+    historyBrowse.disabled = !config.history_enabled;
+  }
+});
+
+historyResetDir.addEventListener("click", () => {
+  config.history_dir = "";
+  historyDirInput.value = "";
+  updateHistoryDirHint();
+  markDirty();
+  setHistoryStatus("已恢复默认存储目录，点击「保存设置」后生效", "");
+});
+
+historyOpenDir.addEventListener("click", () => {
+  void invoke("history_open_dir").catch((err) =>
+    setHistoryStatus(`无法打开目录：${String(err)}`, "err"),
+  );
+});
+
+historyView.addEventListener("click", () => {
+  void invoke("show_history").catch((err) =>
+    setHistoryStatus(`无法打开历史面板：${String(err)}`, "err"),
+  );
+});
+
+historyClear.addEventListener("click", () => {
+  if (!historyClearArmed) {
+    historyClearArmed = true;
+    historyClear.classList.add("armed");
+    historyClear.textContent = "再次点击确认清空";
+    window.clearTimeout(historyClearTimer);
+    historyClearTimer = window.setTimeout(disarmHistoryClear, 3500);
+    return;
+  }
+  disarmHistoryClear();
+  void invoke("history_clear")
+    .then(() => {
+      void refreshHistoryCount();
+      setHistoryStatus("已清空全部历史记录", "ok");
+    })
+    .catch((err) => setHistoryStatus(`清空失败：${String(err)}`, "err"));
+});
+
+historyClear.addEventListener("blur", () => {
+  if (historyClearArmed) disarmHistoryClear();
+});
+
 // --- init -----------------------------------------------------------------
 
 
@@ -712,8 +1250,12 @@ async function init() {
   }
   order = normalizeOrder(config);
   autoUpdate.checked = config.auto_check_update;
+  buildPresets();
+  buildSwatches();
   renderAll();
   setStatus("");
+  void refreshHistoryInfo();
+  window.setTimeout(playPreview, 120);
   void invoke("debug_log", { msg: "settings page loaded" }).catch(() => {});
   void initUpdate();
 }

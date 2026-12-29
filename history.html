@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PopDock 历史记录</title>
+  </head>
+  <body>
+    <div class="page">
+      <header class="top">
+        <div class="head">
+          <div class="logo" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+              <path d="M3 3v5h5" />
+              <path d="M12 7v5l3 2" />
+            </svg>
+          </div>
+          <div class="titles">
+            <h1>历史记录</h1>
+            <p class="sub" id="sub">存储位置加载中…</p>
+          </div>
+          <div class="top-actions">
+            <button id="open-dir" class="ghost" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
+              打开存储目录
+            </button>
+            <button id="clear-all" class="ghost danger" type="button">清空全部</button>
+          </div>
+        </div>
+        <div class="toolbar">
+          <div class="search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4-4"/></svg>
+            <input id="search" type="text" placeholder="搜索历史记录（文字或链接）…" autocomplete="off" spellcheck="false" />
+          </div>
+          <div class="filters" id="filters">
+            <button type="button" class="chip active" data-group="all">全部</button>
+            <button type="button" class="chip" data-group="copy">复制</button>
+            <button type="button" class="chip" data-group="paste">粘贴</button>
+            <button type="button" class="chip" data-group="link">链接</button>
+            <button type="button" class="chip" data-group="edit">编辑</button>
+            <button type="button" class="chip" data-group="other">其他</button>
+          </div>
+        </div>
+      </header>
+
+      <main id="list" class="list"></main>
+
+      <footer class="foot">
+        <span id="stats"></span>
+      </footer>
+    </div>
+    <script type="module" src="/src/history.ts"></script>
+  </body>
+</html>

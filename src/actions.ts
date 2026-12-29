@@ -50,6 +50,12 @@ const TRANSLATE_URLS: Record<Config["translate_engine"], (q: string) => string> 
   bing: (q) => `https://www.bing.com/translator?ref=TThis&text=${q}&from=auto&to=zh-Hans`,
 };
 
+/** Append an entry to the persistent history panel (best effort). */
+function recordHistory(kind: string, text: string, url?: string) {
+  if (!text || !text.trim()) return;
+  void invoke("history_add", { kind, text, url: url ?? null }).catch(() => {});
+}
+
 function clampText(text: string, config: Config): string {
   const limit = Math.max(100, config.max_text_length || 4000);
   return text.length > limit ? text.slice(0, limit) : text;
@@ -88,6 +94,7 @@ export const ACTIONS: ActionDef[] = [
     },
     run: async (text) => {
       await invoke("copy_text", { text });
+      recordHistory("copy", text);
     },
   },
   {
@@ -100,8 +107,9 @@ export const ACTIONS: ActionDef[] = [
         `<circle cx="6" cy="6" r="2.8"/><circle cx="6" cy="18" r="2.8"/><path d="M8.3 7.7 20 19M20 5 8.3 16.3"/>`,
       ),
     },
-    run: async () => {
+    run: async (text) => {
       await invoke("send_combo", { kind: "cut" });
+      recordHistory("cut", text);
     },
   },
   {
@@ -115,7 +123,9 @@ export const ACTIONS: ActionDef[] = [
       ),
     },
     run: async () => {
+      const cb = await invoke<string>("read_clipboard").catch(() => "");
       await invoke("send_combo", { kind: "paste" });
+      if (cb) recordHistory("paste", cb);
     },
   },
   {
@@ -130,6 +140,7 @@ export const ACTIONS: ActionDef[] = [
     },
     run: async (text) => {
       await invoke("pin_text", { text });
+      recordHistory("pin", text);
     },
   },
   {
@@ -140,7 +151,9 @@ export const ACTIONS: ActionDef[] = [
     icon: { svg: svg(`<circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4-4"/>`) },
     run: async (text, config) => {
       const q = encodeURIComponent(clampText(text.trim(), config));
-      await invoke("open_url", { url: SEARCH_URLS[config.search_engine] + q });
+      const url = SEARCH_URLS[config.search_engine] + q;
+      await invoke("open_url", { url });
+      recordHistory("search", text.trim(), url);
     },
   },
   {
@@ -155,7 +168,9 @@ export const ACTIONS: ActionDef[] = [
     },
     run: async (text, config) => {
       const q = encodeURIComponent(clampText(text.trim(), config));
-      await invoke("open_url", { url: TRANSLATE_URLS[config.translate_engine](q) });
+      const url = TRANSLATE_URLS[config.translate_engine](q);
+      await invoke("open_url", { url });
+      recordHistory("translate", text.trim(), url);
     },
   },
   {
@@ -173,6 +188,7 @@ export const ACTIONS: ActionDef[] = [
       const url = detectUrl(text);
       if (!url) throw new Error("不是有效的网址");
       await invoke("open_url", { url });
+      recordHistory("link", url, url);
     },
   },
   {
@@ -186,7 +202,9 @@ export const ACTIONS: ActionDef[] = [
       ),
     },
     run: async (text, config) => {
-      await invoke("speak", { text: clampText(text.trim(), config).slice(0, 3000) });
+      const spoken = clampText(text.trim(), config).slice(0, 3000);
+      await invoke("speak", { text: spoken });
+      recordHistory("speak", spoken);
     },
   },
   {
@@ -196,7 +214,9 @@ export const ACTIONS: ActionDef[] = [
     group: "tools",
     icon: { text: "AA" },
     run: async (text) => {
-      await invoke("paste_text", { text: text.toUpperCase() });
+      const result = text.toUpperCase();
+      await invoke("paste_text", { text: result });
+      recordHistory("edit", result);
     },
   },
   {
@@ -206,7 +226,9 @@ export const ACTIONS: ActionDef[] = [
     group: "tools",
     icon: { text: "aa" },
     run: async (text) => {
-      await invoke("paste_text", { text: text.toLowerCase() });
+      const result = text.toLowerCase();
+      await invoke("paste_text", { text: result });
+      recordHistory("edit", result);
     },
   },
   {
@@ -216,7 +238,9 @@ export const ACTIONS: ActionDef[] = [
     group: "tools",
     icon: { text: "Aa" },
     run: async (text) => {
-      await invoke("paste_text", { text: toTitleCase(text) });
+      const result = toTitleCase(text);
+      await invoke("paste_text", { text: result });
+      recordHistory("edit", result);
     },
   },
   {
@@ -228,7 +252,9 @@ export const ACTIONS: ActionDef[] = [
       svg: svg(`<path d="M4 6h16M4 12h11M4 18h16"/><path d="M18 10.5 20.5 12 18 13.5"/>`),
     },
     run: async (text) => {
-      await invoke("paste_text", { text: collapseWhitespace(text) });
+      const result = collapseWhitespace(text);
+      await invoke("paste_text", { text: result });
+      recordHistory("edit", result);
     },
   },
   {

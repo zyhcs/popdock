@@ -23,6 +23,28 @@ pub struct Config {
     pub tooltip_position: String,
     /// Check GitHub Releases for a newer version shortly after launch.
     pub auto_check_update: bool,
+    /// Record copy / paste / link actions in the history panel.
+    pub history_enabled: bool,
+    /// Days to keep history entries (1-365).
+    pub history_retention_days: u32,
+    /// Maximum number of history entries to keep.
+    pub history_max_entries: usize,
+    /// Custom history directory; empty means `<install dir>/history`.
+    pub history_dir: String,
+    /// Icon size in CSS pixels (12-30).
+    pub icon_size: u32,
+    /// Font size for text-based action icons (10-20).
+    pub font_size: u32,
+    /// Inner padding between icons and the bar border (0-16).
+    pub bar_padding: u32,
+    /// Accent colour as "#rrggbb"; empty follows the theme default.
+    pub accent_color: String,
+    /// "pop" | "fade" | "slide" | "zoom" | "bounce" | "none"
+    pub bar_animation: String,
+    /// "highlight" | "lift" | "glow" | "scale" | "none"
+    pub hover_animation: String,
+    /// "pop" | "fade" | "slide" | "none"
+    pub tooltip_animation: String,
     /// Config schema revision used for one-time migrations. Field-level
     /// default (0) so configs from older versions trigger `migrate`.
     #[serde(default)]
@@ -51,6 +73,17 @@ impl Default for Config {
             bar_position: "auto".into(),
             tooltip_position: "above".into(),
             auto_check_update: true,
+            history_enabled: true,
+            history_retention_days: 30,
+            history_max_entries: 1000,
+            history_dir: String::new(),
+            icon_size: 19,
+            font_size: 13,
+            bar_padding: 6,
+            accent_color: String::new(),
+            bar_animation: "pop".into(),
+            hover_animation: "highlight".into(),
+            tooltip_animation: "pop".into(),
             config_rev: CONFIG_REV,
         }
     }

@@ -94,6 +94,7 @@ extern "system" {
     pub fn WindowFromPoint(pt: POINT) -> HWND;
     pub fn GetAncestor(hwnd: HWND, flags: u32) -> HWND;
     pub fn GetWindowThreadProcessId(hwnd: HWND, pid: *mut u32) -> u32;
+    pub fn GetForegroundWindow() -> HWND;
 }
 
 #[link(name = "kernel32")]

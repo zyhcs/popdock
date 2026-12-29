@@ -1,4 +1,5 @@
 mod config;
+mod history;
 mod hook;
 mod log;
 mod update;
@@ -22,6 +23,8 @@ pub struct AppState {
     /// Text shown by each pinned "sticky" window, keyed by window label.
     pub pins: Mutex<HashMap<String, String>>,
     pub pin_seq: AtomicU64,
+    /// Persistent action history.
+    pub history: Mutex<history::HistoryStore>,
 }
 
 #[derive(Clone, Serialize)]
@@ -43,8 +46,10 @@ fn get_config(state: State<'_, AppState>) -> Config {
 #[tauri::command]
 fn save_config(app: AppHandle, state: State<'_, AppState>, config: Config) -> Result<(), String> {
     config::save(&app, &config)?;
-    *state.config.lock().unwrap() = config;
+    *state.config.lock().unwrap() = config.clone();
     let _ = app.emit("config-changed", ());
+    // Pick up a changed history directory / retention rule immediately.
+    let _ = history::sync(&app, &config);
     log::log("config saved");
     Ok(())
 }
@@ -354,6 +359,105 @@ fn get_app_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
 }
 
+// --- history ---------------------------------------------------------------
+
+#[tauri::command]
+fn history_add(
+    app: AppHandle,
+    kind: String,
+    text: String,
+    url: Option<String>,
+) -> Result<(), String> {
+    history::add(&app, &kind, &text, url.as_deref())
+}
+
+#[tauri::command]
+fn history_list(app: AppHandle) -> Vec<history::Entry> {
+    history::list(&app)
+}
+
+#[tauri::command]
+fn history_delete(app: AppHandle, id: u64) {
+    history::delete(&app, id);
+}
+
+#[tauri::command]
+fn history_clear(app: AppHandle) {
+    history::clear(&app);
+}
+
+#[tauri::command]
+fn history_dir(app: AppHandle) -> String {
+    history::dir_string(&app)
+}
+
+#[tauri::command]
+fn history_open_dir(app: AppHandle) -> Result<(), String> {
+    history::open_dir(&app)
+}
+
+#[tauri::command]
+fn read_clipboard() -> Result<String, String> {
+    let mut cb = arboard::Clipboard::new().map_err(|e| e.to_string())?;
+    cb.get_text().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn history_default_dir() -> String {
+    let cfg = Config {
+        history_dir: String::new(),
+        ..Config::default()
+    };
+    history::resolve_dir(&cfg).to_string_lossy().to_string()
+}
+
+/// Native folder picker (PowerShell FolderBrowserDialog) used by the settings
+/// page to pick a custom history directory. Returns `None` when cancelled.
+#[tauri::command]
+async fn pick_folder(initial: Option<String>) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let start = initial.unwrap_or_default().replace('\'', "''");
+        let owner = unsafe { win::GetForegroundWindow() };
+        let script = format!(
+            "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; \
+             Add-Type -AssemblyName System.Windows.Forms; \
+             $d = New-Object System.Windows.Forms.FolderBrowserDialog; \
+             $d.Description = '选择 PopDock 历史记录存储目录'; \
+             $d.ShowNewFolderButton = $true; \
+             if ('{start}' -ne '' -and (Test-Path -LiteralPath '{start}')) {{ $d.SelectedPath = '{start}' }}; \
+             $owner = New-Object System.Windows.Forms.NativeWindow; \
+             if ({owner} -ne 0) {{ $owner.AssignHandle([IntPtr]{owner}) }}; \
+             $res = if ({owner} -ne 0) {{ $d.ShowDialog($owner) }} else {{ $d.ShowDialog() }}; \
+             if ($res -eq [System.Windows.Forms.DialogResult]::OK) {{ Write-Output $d.SelectedPath }}"
+        );
+        let mut cmd = std::process::Command::new("powershell");
+        cmd.args([
+            "-NoProfile",
+            "-STA",
+            "-WindowStyle",
+            "Hidden",
+            "-Command",
+            &script,
+        ])
+        .creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        let out = cmd
+            .output()
+            .map_err(|e| format!("无法启动目录选择器：{e}"))?;
+        if !out.status.success() {
+            let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+            return Err(if err.is_empty() {
+                "目录选择器异常退出".to_string()
+            } else {
+                err
+            });
+        }
+        let path = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        Ok(if path.is_empty() { None } else { Some(path) })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// Open (or lazily create) the settings window.
 fn open_settings(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("settings") {
@@ -385,6 +489,39 @@ fn open_settings(app: &AppHandle) {
 #[tauri::command]
 fn show_settings(app: AppHandle) {
     open_settings(&app);
+}
+
+/// Open (or lazily create) the history panel window.
+fn open_history(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("history") {
+        let _ = w.show();
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+        log::log("history window focused");
+        return;
+    }
+    match tauri::WebviewWindowBuilder::new(
+        app,
+        "history",
+        tauri::WebviewUrl::App("history.html".into()),
+    )
+    .title("PopDock 历史记录")
+    .inner_size(920.0, 720.0)
+    .min_inner_size(680.0, 480.0)
+    .center()
+    .build()
+    {
+        Ok(w) => {
+            let _ = w.set_focus();
+            log::log("history window created");
+        }
+        Err(e) => log::log(format!("failed to create history window: {e}")),
+    }
+}
+
+#[tauri::command]
+async fn show_history(app: AppHandle) {
+    open_history(&app);
 }
 
 // ---------------------------------------------------------------------------
@@ -454,19 +591,24 @@ pub fn run() {
 
             let shared = Arc::new(Shared::new(hwnd));
             let auto_check_update = cfg.auto_check_update;
+            let history_dir = history::resolve_dir(&cfg);
+            let cfg_for_history = cfg.clone();
             app.manage(AppState {
                 config: Mutex::new(cfg),
                 shared: shared.clone(),
                 pins: Mutex::new(HashMap::new()),
                 pin_seq: AtomicU64::new(0),
+                history: Mutex::new(history::HistoryStore::new(history_dir)),
             });
             app.manage(update::UpdateState::default());
+            let _ = history::sync(&handle, &cfg_for_history);
 
             // Tray icon + menu
+            let history_item = MenuItem::with_id(app, "history", "历史记录…", true, None::<&str>)?;
             let settings_item = MenuItem::with_id(app, "settings", "设置…", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "退出 PopDock", true, None::<&str>)?;
             let sep = PredefinedMenuItem::separator(app)?;
-            let menu = Menu::with_items(app, &[&settings_item, &sep, &quit_item])?;
+            let menu = Menu::with_items(app, &[&history_item, &settings_item, &sep, &quit_item])?;
             let icon = app
                 .default_window_icon()
                 .cloned()
@@ -478,6 +620,7 @@ pub fn run() {
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id.as_ref() {
+                    "history" => open_history(app),
                     "settings" => open_settings(app),
                     "quit" => app.exit(0),
                     _ => {}
@@ -534,20 +677,39 @@ pub fn run() {
                 ));
             });
 
+            // Periodic history cleanup (retention days / max entries).
+            {
+                let h = handle.clone();
+                let _ = std::thread::spawn(move || loop {
+                    std::thread::sleep(Duration::from_secs(1800));
+                    let cfg = {
+                        let st = h.state::<AppState>();
+                        let c = st.config.lock().unwrap().clone();
+                        c
+                    };
+                    let _ = history::sync(&h, &cfg);
+                });
+            }
+
             let open_settings_on_start = std::env::args().any(|a| a == "--settings");
+            let open_history_on_start = std::env::args().any(|a| a == "--history");
             hook::start(handle.clone(), shared);
             SETUP_DONE.store(true, Ordering::SeqCst);
             log::log("setup complete");
             if open_settings_on_start {
                 open_settings(&handle);
             }
+            if open_history_on_start {
+                open_history(&handle);
+            }
             Ok(())
         })
         .on_window_event(|window, event| {
             let label = window.label();
             if let WindowEvent::CloseRequested { api, .. } = event {
-                // Closing the settings window hides it; the app lives in the tray.
-                if label == "settings" {
+                // Closing the settings / history windows hides them; the app
+                // lives in the tray.
+                if label == "settings" || label == "history" {
                     api.prevent_close();
                     let _ = window.hide();
                 }
@@ -569,6 +731,16 @@ pub fn run() {
             open_url,
             speak,
             show_settings,
+            show_history,
+            history_add,
+            history_list,
+            history_delete,
+            history_clear,
+            history_dir,
+            history_open_dir,
+            history_default_dir,
+            read_clipboard,
+            pick_folder,
             pin_text,
             get_pin_text,
             close_pin,
