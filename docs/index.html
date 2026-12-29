@@ -3,275 +3,1362 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>PopDock — Windows 上的 PopClip 替代品</title>
-  <meta name="description" content="PopDock 是一款 Windows 划词增强工具：选中任意文字，即刻唤出高颜值动作栏，支持复制、贴到屏幕、搜索、翻译、朗读、改大小写、字数统计、操作历史记录，并可自定义图标/字号/边距、强调色与动画（设置页内自动演示预览），支持启动自动检查更新与应用内下载安装。" />
+  <title>PopDock — 选中文字，即刻唤出动作栏</title>
+  <meta name="description" content="PopDock 是一款面向 Windows 的划词增强工具：在任意应用里划选或双击选中文字，鼠标旁立刻浮现毛玻璃动作栏，复制、贴到屏幕、搜索、翻译、朗读、文本整理与字数统计一步完成。支持页签式设置、外观定制、操作历史与应用内更新。" />
+  <meta property="og:title" content="PopDock — 选中文字，即刻唤出动作栏" />
+  <meta property="og:description" content="Windows 划词增强工具：划选文字，鼠标旁浮现毛玻璃动作栏。内置 13 个动作，可自由定制外观，支持贴到屏幕、历史记录与应用内更新。" />
+  <meta property="og:image" content="assets/screenshot-bar.png" />
+  <meta name="theme-color" content="#09090b" />
   <link rel="icon" type="image/png" href="assets/logo.png" />
   <style>
     :root {
-      --bg: #0b0c10;
-      --bg-2: #12141a;
-      --card: #161922;
-      --card-2: #1c1f29;
-      --text: #f1f3f7;
-      --muted: #a0a8b8;
-      --accent: #8b5cf6;
-      --accent-2: #ec4899;
-      --border: rgba(255,255,255,0.08);
-      --radius: 18px;
-      --shadow: 0 24px 80px rgba(0,0,0,0.45);
+      --bg: #09090b;
+      --bg-2: #0d0d13;
+      --panel: rgba(255, 255, 255, 0.032);
+      --panel-2: rgba(255, 255, 255, 0.055);
+      --border: rgba(255, 255, 255, 0.08);
+      --border-2: rgba(255, 255, 255, 0.14);
+      --text: #f5f5f7;
+      --muted: #a4a4b5;
+      --dim: #71717f;
+      --accent: #a78bfa;
+      --accent-2: #f472b6;
+      --grad: linear-gradient(120deg, #818cf8 0%, #a78bfa 46%, #f472b6 100%);
+      --radius: 20px;
+      --font: "Inter", "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", system-ui, -apple-system, sans-serif;
     }
     * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
+    html { scroll-behavior: smooth; scroll-padding-top: 86px; }
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
       background: var(--bg);
       color: var(--text);
+      font-family: var(--font);
+      font-size: 15px;
       line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
     }
-    a { color: var(--accent); text-decoration: none; }
-    a:hover { text-decoration: underline; }
-    .wrap { max-width: 980px; margin: 0 auto; padding: 0 24px; }
-    header {
-      padding: 72px 0 56px;
-      text-align: center;
-      background: radial-gradient(ellipse at 50% 0%, rgba(139,92,246,0.18), transparent 55%);
+    a { color: inherit; text-decoration: none; }
+    a:hover { text-decoration: none; }
+    img { max-width: 100%; }
+    button { font-family: inherit; }
+    ::selection { background: rgba(167, 139, 250, 0.32); }
+
+    /* ---------- backdrop ---------- */
+    .bg-decor { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+    .bg-decor::before {
+      content: ""; position: absolute; inset: 0;
+      background:
+        radial-gradient(920px 520px at 78% -8%, rgba(129, 140, 248, 0.20), transparent 62%),
+        radial-gradient(760px 480px at 4% 10%, rgba(168, 85, 247, 0.13), transparent 64%),
+        radial-gradient(760px 480px at 52% 108%, rgba(236, 72, 153, 0.08), transparent 66%);
     }
-    .logo {
-      width: 88px; height: 88px; margin: 0 auto 22px;
-      border-radius: 22px;
-      background: linear-gradient(135deg, #6366f1, #a855f7 55%, #ec4899);
-      display: grid; place-items: center;
-      box-shadow: 0 16px 40px rgba(139,92,246,0.35);
+    .bg-decor::after {
+      content: ""; position: absolute; inset: 0;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+      background-size: 64px 64px;
+      -webkit-mask-image: radial-gradient(ellipse 72% 56% at 50% 16%, #000 18%, transparent 76%);
+      mask-image: radial-gradient(ellipse 72% 56% at 50% 16%, #000 18%, transparent 76%);
     }
-    .logo svg { width: 46px; height: 46px; color: #fff; }
-    h1 { font-size: 44px; margin: 0 0 12px; letter-spacing: -0.5px; }
-    .tagline { color: var(--muted); font-size: 18px; max-width: 620px; margin: 0 auto 32px; }
-    .badges { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-bottom: 28px; }
-    .badge {
-      padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 500;
-      background: var(--card); border: 1px solid var(--border); color: var(--muted);
+
+    /* ---------- layout ---------- */
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+    .section { padding: 92px 0; position: relative; }
+    .sec-head { max-width: 700px; margin: 0 auto 46px; text-align: center; }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px; margin-bottom: 16px;
+      font-size: 12.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase;
+      color: #c4b5fd;
     }
-    .actions { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+    .eyebrow::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+    h1, h2, h3 { letter-spacing: -0.02em; }
+    .sec-head h2 { font-size: clamp(28px, 3.4vw, 40px); line-height: 1.2; margin: 0 0 14px; font-weight: 750; letter-spacing: -0.03em; }
+    .lead { margin: 0; color: var(--muted); font-size: 16px; line-height: 1.8; }
+    .grad-text { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+    /* ---------- buttons ---------- */
     .btn {
-      display: inline-flex; align-items: center; gap: 8px;
-      padding: 14px 26px; border-radius: 12px; font-size: 16px; font-weight: 600;
-      transition: transform .12s, box-shadow .12s;
+      display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+      height: 46px; padding: 0 22px; border-radius: 12px; border: 1px solid transparent;
+      font-size: 15px; font-weight: 600; cursor: pointer; white-space: nowrap;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease, border-color 0.16s ease;
     }
-    .btn:hover { transform: translateY(-1px); text-decoration: none; }
-    .btn.primary {
-      background: linear-gradient(135deg, var(--accent), var(--accent-2));
-      color: #fff; box-shadow: 0 12px 34px rgba(139,92,246,0.32);
+    .btn:hover { transform: translateY(-1px); }
+    .btn:active { transform: translateY(0); }
+    .btn svg { width: 18px; height: 18px; flex: none; }
+    .btn-primary {
+      color: #fff;
+      background: linear-gradient(135deg, #7c7cf8, #a855f7 55%, #ec4899);
+      box-shadow: 0 10px 30px rgba(139, 92, 246, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.24);
     }
-    .btn.secondary {
-      background: var(--card); color: var(--text); border: 1px solid var(--border);
+    .btn-primary:hover { box-shadow: 0 14px 38px rgba(139, 92, 246, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.24); }
+    .btn-secondary { color: var(--text); background: rgba(255, 255, 255, 0.045); border-color: var(--border-2); }
+    .btn-secondary:hover { background: rgba(255, 255, 255, 0.085); border-color: rgba(255, 255, 255, 0.22); }
+    .btn-sm { height: 38px; padding: 0 15px; font-size: 13.5px; border-radius: 10px; }
+    .btn-ghost { height: 38px; padding: 0 13px; border-radius: 10px; color: var(--muted); font-size: 13.5px; font-weight: 600; background: transparent; border: 0; display: inline-flex; align-items: center; gap: 7px; cursor: pointer; transition: color 0.15s, background 0.15s; }
+    .btn-ghost:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
+    .btn-ghost svg { width: 17px; height: 17px; }
+
+    /* ---------- nav ---------- */
+    .nav {
+      position: sticky; top: 0; z-index: 60;
+      background: rgba(9, 9, 11, 0.66);
+      -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5);
+      border-bottom: 1px solid transparent; transition: border-color 0.25s, background 0.25s;
     }
-    .btn svg { width: 18px; height: 18px; }
-    .note { margin-top: 16px; color: var(--muted); font-size: 13px; }
-    main .wrap > section { margin: 72px 0; }
-    h2 { font-size: 28px; margin: 0 0 18px; text-align: center; }
-    .subtitle { text-align: center; color: var(--muted); margin-top: -10px; margin-bottom: 32px; }
-    .features {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px;
+    .nav.scrolled { background: rgba(9, 9, 11, 0.84); border-bottom-color: var(--border); }
+    .nav-in { max-width: 1120px; margin: 0 auto; padding: 0 24px; height: 64px; display: flex; align-items: center; gap: 22px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16.5px; letter-spacing: -0.02em; color: var(--text); }
+    .brand img { width: 30px; height: 30px; border-radius: 9px; box-shadow: 0 6px 18px rgba(139, 92, 246, 0.35); }
+    .nav-links { display: flex; gap: 2px; margin-left: 8px; }
+    .nav-links a { padding: 8px 12px; border-radius: 9px; font-size: 14px; color: var(--muted); transition: color 0.15s, background 0.15s; }
+    .nav-links a:hover { color: var(--text); background: rgba(255, 255, 255, 0.055); }
+    .nav-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+    .nav-gh { color: var(--muted); width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; transition: color 0.15s, background 0.15s; }
+    .nav-gh:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
+    .nav-gh svg { width: 19px; height: 19px; }
+
+    /* ---------- hero ---------- */
+    .hero { padding: 64px 0 40px; }
+    .hero-grid { display: grid; grid-template-columns: minmax(0, 1.02fr) minmax(0, 1.12fr); gap: 52px; align-items: center; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 9px; padding: 5px 13px 5px 6px;
+      border-radius: 999px; border: 1px solid var(--border); background: rgba(255, 255, 255, 0.035);
+      font-size: 12.5px; color: var(--muted);
     }
-    .feature {
-      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
-      padding: 22px; transition: transform .12s, background .12s;
+    .pill .ver { padding: 2px 8px; border-radius: 999px; background: rgba(167, 139, 250, 0.16); color: #d8ccff; font-weight: 700; font-size: 11.5px; letter-spacing: 0.02em; }
+    .hero h1 { font-size: clamp(40px, 5vw, 62px); line-height: 1.08; margin: 22px 0 20px; font-weight: 760; letter-spacing: -0.038em; }
+    .hero-lead { margin: 0 0 30px; max-width: 530px; color: var(--muted); font-size: 17px; line-height: 1.8; }
+    .hero-cta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 24px; }
+    .hero-meta { display: flex; gap: 18px; flex-wrap: wrap; color: var(--dim); font-size: 13px; }
+    .hero-meta span { display: inline-flex; align-items: center; gap: 6px; }
+    .hero-meta svg { width: 14px; height: 14px; color: #a78bfa; }
+    .hero-visual { position: relative; }
+    .hero-visual::before {
+      content: ""; position: absolute; inset: -46px -34px; z-index: -1; border-radius: 40px;
+      background: radial-gradient(closest-side, rgba(139, 92, 246, 0.30), transparent 74%); filter: blur(22px);
     }
-    .feature:hover { transform: translateY(-3px); background: var(--card-2); }
-    .feature .icon {
-      width: 40px; height: 40px; border-radius: 11px;
-      background: linear-gradient(135deg, rgba(139,92,246,0.22), rgba(236,72,153,0.18));
-      display: grid; place-items: center; margin-bottom: 14px;
+    .demo-frame {
+      position: relative; padding: 10px; border-radius: 24px;
+      background: linear-gradient(160deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.025));
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      box-shadow: 0 44px 96px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.13);
     }
-    .feature .icon svg { width: 22px; height: 22px; color: #c4b5fd; }
-    .feature h3 { margin: 0 0 8px; font-size: 17px; }
-    .feature p { margin: 0; color: var(--muted); font-size: 14px; }
-    .screenshots { display: grid; gap: 24px; }
-    .shot {
-      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
-      overflow: hidden; box-shadow: var(--shadow);
+    .demo-frame-inner { border-radius: 15px; overflow: hidden; background: #0a0c12; border: 1px solid rgba(0, 0, 0, 0.45); }
+    .demo-frame-inner img { display: block; width: 100%; height: auto; }
+    .frame-tag {
+      position: absolute; top: -14px; left: 22px; z-index: 2;
+      display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px;
+      background: #15131f; border: 1px solid rgba(255, 255, 255, 0.13); color: #d5ccff;
+      font-size: 12px; font-weight: 600; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.42);
     }
-    .shot img { width: 100%; display: block; }
-    .shot figcaption { padding: 14px 18px; color: var(--muted); font-size: 14px; }
-    .download {
-      background: linear-gradient(180deg, var(--card), var(--bg-2));
-      border: 1px solid var(--border); border-radius: var(--radius);
-      padding: 32px; text-align: center;
+    .frame-tag .rec { width: 7px; height: 7px; border-radius: 50%; background: #f472b6; box-shadow: 0 0 10px #f472b6; animation: pulse 2s ease-in-out infinite; }
+    .demo-steps { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+    .demo-steps span {
+      display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px;
+      border: 1px solid var(--border); background: rgba(255, 255, 255, 0.03); font-size: 12.5px; color: var(--muted);
     }
-    .download h2 { margin-bottom: 8px; }
-    .download p { color: var(--muted); margin-bottom: 24px; }
-    .dl-card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
-      padding: 22px; max-width: 540px; margin: 0 auto; text-align: left;
+    .demo-steps b { color: #c4b5fd; font-weight: 700; font-size: 11px; }
+    @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.82); } }
+
+    /* ---------- stats ---------- */
+    .stats {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      border: 1px solid var(--border); border-radius: 18px; overflow: hidden;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.012));
     }
-    .dl-card .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-    .dl-card .file { font-weight: 600; }
-    .dl-card .meta { color: var(--muted); font-size: 13px; }
-    footer { text-align: center; padding: 40px 0 60px; color: var(--muted); font-size: 14px; }
-    @media (max-width: 640px) {
-      h1 { font-size: 32px; }
-      .btn { width: 100%; justify-content: center; }
+    .stat { padding: 22px 24px; border-left: 1px solid var(--border); }
+    .stat:first-child { border-left: 0; }
+    .stat b { display: block; font-size: 27px; font-weight: 720; letter-spacing: -0.03em; line-height: 1.2; margin-bottom: 4px; }
+    .stat span { font-size: 13px; color: var(--muted); }
+
+    /* ---------- features ---------- */
+    .feat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+    .feat {
+      position: relative; padding: 22px 22px 24px; border-radius: 18px; overflow: hidden;
+      border: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.014));
+      transition: transform 0.22s ease, border-color 0.22s ease, background 0.22s ease;
+    }
+    .feat::after {
+      content: ""; position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity 0.25s;
+      background: radial-gradient(320px 160px at 20% 0%, rgba(167, 139, 250, 0.18), transparent 70%);
+    }
+    .feat:hover { transform: translateY(-4px); border-color: rgba(167, 139, 250, 0.34); }
+    .feat:hover::after { opacity: 1; }
+    .fic {
+      width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; margin-bottom: 16px;
+      background: linear-gradient(135deg, rgba(129, 140, 248, 0.24), rgba(244, 114, 182, 0.13));
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .fic svg { width: 22px; height: 22px; color: #c4b5fd; }
+    .feat h3 { margin: 0 0 8px; font-size: 16.5px; font-weight: 680; }
+    .feat p { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.75; }
+
+    /* ---------- playground ---------- */
+    .play-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 20px; align-items: stretch; }
+    .pg-stage {
+      --bar-pad: 6px; --icon-size: 19px; --font-size: 13px; --accent-c: #8b93ff;
+      --pg-bar-bg: rgba(24, 24, 30, 0.84); --pg-bar-border: rgba(255, 255, 255, 0.11);
+      --pg-bar-shadow: 0 3px 10px rgba(0, 0, 0, 0.36), 0 1px 3px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+      --pg-fg: #f2f2f7; --pg-mut: rgba(242, 242, 247, 0.58); --pg-hover: rgba(255, 255, 255, 0.13); --pg-div: rgba(255, 255, 255, 0.12);
+      --pg-tip-bg: rgba(30, 30, 38, 0.97); --pg-tip-fg: #f4f4f8; --pg-tip-border: rgba(255, 255, 255, 0.14);
+      --pg-tip-shadow: 0 10px 24px rgba(0, 0, 0, 0.42), 0 2px 6px rgba(0, 0, 0, 0.32);
+      --pg-pin-bg: rgba(24, 24, 32, 0.96); --pg-pin-border: rgba(255, 255, 255, 0.11);
+      --pg-pin-shadow: 0 5px 14px rgba(0, 0, 0, 0.44), 0 1px 3px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+      --pg-ok: #4ade80;
+      position: relative; min-height: 478px; padding: 74px 30px 120px; border-radius: 24px; overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background:
+        radial-gradient(520px 300px at 16% 4%, rgba(129, 140, 248, 0.20), transparent 65%),
+        radial-gradient(480px 320px at 90% 94%, rgba(236, 72, 153, 0.14), transparent 65%),
+        #0c0e15;
+      display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+      transition: background 0.35s ease, border-color 0.35s ease, color 0.35s ease;
+    }
+    .pg-stage[data-theme="light"] {
+      --pg-bar-bg: rgba(255, 255, 255, 0.9); --pg-bar-border: rgba(0, 0, 0, 0.09);
+      --pg-bar-shadow: 0 3px 10px rgba(0, 0, 0, 0.14), 0 1px 3px rgba(0, 0, 0, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      --pg-fg: #1c1c1e; --pg-mut: rgba(28, 28, 30, 0.6); --pg-hover: rgba(0, 0, 0, 0.07); --pg-div: rgba(0, 0, 0, 0.1);
+      --pg-tip-bg: rgba(255, 255, 255, 0.98); --pg-tip-fg: #1c1c1e; --pg-tip-border: rgba(0, 0, 0, 0.09);
+      --pg-tip-shadow: 0 10px 24px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.08);
+      --pg-pin-bg: rgba(255, 255, 255, 0.97); --pg-pin-border: rgba(15, 23, 42, 0.1);
+      --pg-pin-shadow: 0 5px 14px rgba(15, 23, 42, 0.16), 0 1px 3px rgba(15, 23, 42, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      --pg-ok: #16a34a;
+      border-color: rgba(15, 23, 42, 0.08); color: #18181f;
+      background:
+        radial-gradient(520px 300px at 16% 4%, rgba(129, 140, 248, 0.20), transparent 65%),
+        radial-gradient(480px 320px at 90% 94%, rgba(236, 72, 153, 0.15), transparent 65%),
+        #eef0f7;
+    }
+    .pg-badge {
+      position: absolute; top: 16px; left: 18px; z-index: 4;
+      display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(0, 0, 0, 0.24); color: var(--pg-mut);
+      font-size: 11.5px; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    }
+    .pg-badge i { width: 6px; height: 6px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 8px #4ade80; }
+    .pg-stage[data-theme="light"] .pg-badge { background: rgba(255, 255, 255, 0.62); border-color: rgba(15, 23, 42, 0.08); }
+    .pg-state { position: absolute; top: 16px; right: 18px; z-index: 4; font-size: 11.5px; color: var(--pg-mut); opacity: 0; transition: opacity 0.2s; }
+    .pg-state.on { opacity: 1; }
+    .pg-doc { width: 100%; max-width: 540px; margin: 0 0 36px; }
+    .pg-doc .kicker { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--pg-mut); margin-bottom: 10px; letter-spacing: 0.04em; }
+    .pg-doc .kicker::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--accent-c); }
+    .pg-doc p { margin: 0; font-size: 19px; line-height: 1.9; color: inherit; opacity: 0.94; }
+    .pg-doc .sel {
+      color: #fff; border-radius: 5px; padding: 2px 0;
+      background: linear-gradient(90deg, rgba(99, 102, 241, 0.55), rgba(168, 85, 247, 0.46));
+      box-shadow: 0 0 0 1px rgba(167, 139, 250, 0.22);
+      -webkit-box-decoration-break: clone; box-decoration-break: clone;
+    }
+    .pg-stage[data-theme="light"] .pg-doc .sel { color: #1e1b4b; background: linear-gradient(90deg, rgba(99, 102, 241, 0.24), rgba(168, 85, 247, 0.2)); }
+    .pg-barwrap { position: relative; display: flex; justify-content: center; width: 100%; min-height: 96px; padding-top: 46px; }
+    .pg-bar {
+      display: inline-flex; align-items: center; gap: 2px; padding: var(--bar-pad);
+      border-radius: 16px; background: var(--pg-bar-bg); border: 1px solid var(--pg-bar-border);
+      box-shadow: var(--pg-bar-shadow); color: var(--pg-fg); position: relative; z-index: 3;
+      -webkit-backdrop-filter: blur(26px) saturate(1.9); backdrop-filter: blur(26px) saturate(1.9);
+    }
+    .pg-bar.anim { animation: pgPop 150ms cubic-bezier(0.2, 0.9, 0.3, 1.18); }
+    @keyframes pgPop { from { opacity: 0; transform: translateY(5px) scale(0.9); } to { opacity: 1; transform: none; } }
+    @keyframes pgFade { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes pgSlide { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+    @keyframes pgZoom { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: scale(1); } }
+    @keyframes pgBounce { 0% { opacity: 0; transform: scale(0.78); } 55% { opacity: 1; transform: scale(1.07); } 78% { transform: scale(0.97); } 100% { transform: scale(1); } }
+    .pg-stage[data-bar-anim="fade"] .pg-bar.anim { animation: pgFade 160ms ease-out; }
+    .pg-stage[data-bar-anim="slide"] .pg-bar.anim { animation: pgSlide 190ms cubic-bezier(0.2, 0.9, 0.3, 1.1); }
+    .pg-stage[data-bar-anim="zoom"] .pg-bar.anim { animation: pgZoom 170ms cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+    .pg-stage[data-bar-anim="bounce"] .pg-bar.anim { animation: pgBounce 320ms cubic-bezier(0.3, 0.9, 0.4, 1); }
+    .pg-stage[data-bar-anim="none"] .pg-bar.anim { animation: none; }
+    .pg-act {
+      position: relative; width: calc(var(--icon-size) + 18px); height: calc(var(--icon-size) + 18px);
+      padding: 0; border: 0; border-radius: 11px; background: transparent; color: var(--pg-fg);
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+      transition: background-color 0.12s ease, transform 0.14s ease, color 0.12s ease, box-shadow 0.14s ease;
+    }
+    .pg-act svg { width: var(--icon-size); height: var(--icon-size); display: block; pointer-events: none; }
+    .pg-act .pg-txt { font-size: var(--font-size); font-weight: 700; letter-spacing: -0.03em; line-height: 1; pointer-events: none; }
+    .pg-act:active { transform: scale(0.88); }
+    .pg-act:focus-visible { outline: 2px solid var(--accent-c); outline-offset: 1px; }
+    .pg-act:hover, .pg-act.hot, .pg-act.show { background: var(--pg-hover); }
+    .pg-stage[data-hover="none"] .pg-act:hover, .pg-stage[data-hover="none"] .pg-act.hot, .pg-stage[data-hover="none"] .pg-act.show { background: transparent; }
+    .pg-stage[data-hover="lift"] .pg-act:hover, .pg-stage[data-hover="lift"] .pg-act.hot { transform: translateY(-2px); }
+    .pg-stage[data-hover="glow"] .pg-act:hover, .pg-stage[data-hover="glow"] .pg-act.hot, .pg-stage[data-hover="glow"] .pg-act.show {
+      box-shadow: 0 0 0 1px var(--accent-c), 0 0 12px color-mix(in srgb, var(--accent-c) 55%, transparent);
+    }
+    .pg-stage[data-hover="scale"] .pg-act:hover, .pg-stage[data-hover="scale"] .pg-act.hot { transform: scale(1.12); }
+    .pg-act.done, .pg-act.done:hover { color: var(--pg-ok); }
+    .pg-sep { width: 1px; height: calc(var(--icon-size) * 1.05); margin: 0 4px; background: var(--pg-div); flex: none; }
+    .pg-tip {
+      --tip-y: 5px; position: absolute; left: 50%; bottom: calc(100% + 13px);
+      transform: translateX(-50%) translateY(var(--tip-y)) scale(0.92); transform-origin: 50% 100%;
+      opacity: 0; pointer-events: none; white-space: nowrap; padding: 5px 11px; border-radius: 9px;
+      background: var(--pg-tip-bg); color: var(--pg-tip-fg); border: 1px solid var(--pg-tip-border);
+      box-shadow: var(--pg-tip-shadow); font-size: 12px; font-weight: 600; line-height: 1.4; letter-spacing: 0.03em;
+      z-index: 20; transition: opacity 0.1s ease, transform 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.25);
+    }
+    .pg-tip::after {
+      content: ""; position: absolute; left: 50%; bottom: -5px; width: 8px; height: 8px;
+      background: var(--pg-tip-bg); border-right: 1px solid var(--pg-tip-border); border-bottom: 1px solid var(--pg-tip-border);
+      border-bottom-right-radius: 2px; transform: translateX(-50%) rotate(45deg);
+    }
+    .pg-act:is(:hover, :focus-visible, .hot, .show) .pg-tip { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); transition-delay: 0.16s; }
+    .pg-act.hot .pg-tip { transition-delay: 0.06s; }
+    .pg-stage[data-tip-pos="below"] .pg-tip { --tip-y: -5px; bottom: auto; top: calc(100% + 13px); transform-origin: 50% 0; }
+    .pg-stage[data-tip-pos="below"] .pg-tip::after {
+      bottom: auto; top: -5px; border-right: 0; border-bottom: 0;
+      border-left: 1px solid var(--pg-tip-border); border-top: 1px solid var(--pg-tip-border);
+      border-bottom-right-radius: 0; border-top-left-radius: 2px;
+    }
+    .pg-stage[data-tip-anim="fade"] .pg-tip { transform: translateX(-50%); transition: opacity 0.16s ease; }
+    .pg-stage[data-tip-anim="fade"] .pg-act:is(:hover, :focus-visible, .hot, .show) .pg-tip { transform: translateX(-50%); }
+    .pg-stage[data-tip-anim="slide"] .pg-tip { transform: translateX(-50%) translateY(var(--tip-y)); transition: opacity 0.14s ease, transform 0.18s ease; }
+    .pg-stage[data-tip-anim="slide"] .pg-act:is(:hover, :focus-visible, .hot, .show) .pg-tip { transform: translateX(-50%) translateY(0); }
+    .pg-stage[data-tip-anim="none"] .pg-tip { transform: translateX(-50%); transition: none; }
+    .pg-stage[data-tip-anim="none"] .pg-act:is(:hover, :focus-visible, .hot, .show) .pg-tip { transition: none; transition-delay: 0s; }
+
+    /* pin card preview inside stage */
+    .pg-pin {
+      position: absolute; right: 20px; bottom: 20px; z-index: 6; width: min(272px, calc(100% - 40px));
+      border-radius: 16px; overflow: visible; color: var(--pg-fg);
+      background: var(--pg-pin-bg); border: 1px solid var(--pg-pin-border); box-shadow: var(--pg-pin-shadow);
+      -webkit-backdrop-filter: blur(24px) saturate(1.7); backdrop-filter: blur(24px) saturate(1.7);
+      animation: pgPinIn 0.26s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+    }
+    .pg-pin[hidden] { display: none; }
+    @keyframes pgPinIn { from { opacity: 0; transform: translateY(10px) scale(0.94); } to { opacity: 1; transform: none; } }
+    .pg-pin-head { display: flex; align-items: center; justify-content: space-between; height: 46px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--pg-div); cursor: grab; }
+    .pg-pin-title { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+    .pg-pin-badge { width: 26px; height: 26px; flex: none; border-radius: 8px; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, var(--accent-c), color-mix(in srgb, var(--accent-c) 55%, #ec4899)); box-shadow: 0 4px 12px color-mix(in srgb, var(--accent-c) 42%, transparent); }
+    .pg-pin-badge svg { width: 14px; height: 14px; }
+    .pg-pin-tt { display: flex; flex-direction: column; gap: 1px; line-height: 1.15; }
+    .pg-pin-tt b { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; }
+    .pg-pin-tt span { font-size: 10px; font-weight: 500; color: var(--pg-mut); white-space: nowrap; }
+    .pg-pin-tools { display: inline-flex; gap: 3px; }
+    .pg-pin-tool { position: relative; width: 27px; height: 27px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--pg-mut); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.12s, color 0.12s; }
+    .pg-pin-tool svg { width: 14px; height: 14px; display: block; }
+    .pg-pin-tool:hover { background: var(--pg-hover); color: var(--pg-fg); }
+    .pg-pin-tool.done, .pg-pin-tool.done:hover { color: var(--pg-ok); background: color-mix(in srgb, var(--pg-ok) 16%, transparent); }
+    .pg-pin-tool .ic-check { display: none; }
+    .pg-pin-tool.done .ic-copy { display: none; }
+    .pg-pin-tool.done .ic-check { display: block; }
+    .pg-pin-body { padding: 13px 16px 8px; font-size: 13.5px; line-height: 1.72; }
+    .pg-pin-foot { display: flex; justify-content: space-between; gap: 10px; padding: 0 16px 12px; font-size: 10.5px; color: var(--pg-mut); }
+    .pg-pin-tip {
+      position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%) translateY(4px) scale(0.94);
+      opacity: 0; pointer-events: none; white-space: nowrap; padding: 4px 9px; border-radius: 8px;
+      background: var(--pg-tip-bg); color: var(--pg-tip-fg); border: 1px solid var(--pg-tip-border); box-shadow: var(--pg-tip-shadow);
+      font-size: 11px; font-weight: 600; transition: opacity 0.1s, transform 0.16s cubic-bezier(0.2, 0.9, 0.3, 1.25); z-index: 10;
+    }
+    .pg-pin-tool:is(:hover, .show) .pg-pin-tip { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); transition-delay: 0.12s; }
+
+    .pg-panel {
+      border-radius: 24px; border: 1px solid var(--border); padding: 18px 20px 14px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.042), rgba(255, 255, 255, 0.014));
+    }
+    .pg-row { display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; padding: 10px 2px; border-bottom: 1px solid rgba(255, 255, 255, 0.055); flex-wrap: wrap; }
+    .pg-row:last-of-type { border-bottom: 0; }
+    .pg-label { font-size: 13px; font-weight: 600; color: var(--text); }
+    .pg-row.wide { display: block; }
+    .pg-row.wide .pg-label { display: block; margin-bottom: 9px; }
+    .pg-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 10px; border: 1px solid var(--border); background: rgba(0, 0, 0, 0.26); }
+    .pg-seg button { border: 0; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; padding: 6px 10px; border-radius: 7px; cursor: pointer; transition: color 0.12s, background 0.12s; }
+    .pg-seg button:hover { color: var(--text); }
+    .pg-seg button[aria-pressed="true"] { color: #fff; background: rgba(139, 92, 246, 0.34); box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.45); }
+    .pg-presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .pg-preset {
+      display: flex; align-items: center; gap: 8px; padding: 8px 10px; text-align: left; cursor: pointer;
+      border-radius: 11px; border: 1px solid var(--border); background: rgba(255, 255, 255, 0.025);
+      color: var(--text); font-size: 12.5px; font-weight: 600; transition: border-color 0.15s, background 0.15s;
+    }
+    .pg-preset:hover { border-color: rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.05); }
+    .pg-preset .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+    .pg-preset small { display: block; font-size: 10.5px; font-weight: 400; color: var(--dim); margin-top: 1px; line-height: 1.35; }
+    .pg-preset[aria-pressed="true"] { border-color: rgba(167, 139, 250, 0.5); background: rgba(167, 139, 250, 0.12); box-shadow: 0 0 0 1px rgba(167, 139, 250, 0.16); }
+    .pg-range { display: flex; align-items: center; gap: 10px; width: min(216px, 100%); }
+    .pg-range input[type="range"] { flex: 1; accent-color: #a78bfa; cursor: pointer; }
+    .pg-range output { min-width: 44px; text-align: right; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .pg-swatches { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .pg-swatch { width: 22px; height: 22px; padding: 0; border-radius: 7px; border: 1px solid rgba(255, 255, 255, 0.18); cursor: pointer; transition: transform 0.12s; }
+    .pg-swatch:hover { transform: scale(1.12); }
+    .pg-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px #09090b, 0 0 0 4px #a78bfa; }
+    .pg-swatch.default { background: linear-gradient(135deg, #6366f1, #a855f7 55%, #ec4899); }
+    .pg-custom { display: inline-flex; align-items: center; gap: 5px; margin-left: 3px; font-size: 11px; color: var(--dim); cursor: pointer; }
+    .pg-custom input { width: 24px; height: 24px; padding: 0; border: 1px solid var(--border); border-radius: 7px; background: transparent; cursor: pointer; }
+    .pg-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 8px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+    .pg-switch { display: inline-flex; align-items: center; gap: 9px; font-size: 12.5px; color: var(--muted); cursor: pointer; user-select: none; }
+    .pg-switch input { position: absolute; opacity: 0; pointer-events: none; }
+    .pg-track { width: 34px; height: 20px; border-radius: 999px; background: rgba(255, 255, 255, 0.13); position: relative; transition: background 0.18s; flex: none; }
+    .pg-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform 0.18s; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); }
+    .pg-switch input:checked + .pg-track { background: linear-gradient(135deg, #818cf8, #a855f7); }
+    .pg-switch input:checked + .pg-track::after { transform: translateX(14px); }
+    .pg-switch input:focus-visible + .pg-track { outline: 2px solid #a78bfa; outline-offset: 2px; }
+    .pg-btn { height: 32px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--border); background: rgba(255, 255, 255, 0.04); color: var(--text); font-size: 12.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: background 0.15s, border-color 0.15s; }
+    .pg-btn:hover { background: rgba(255, 255, 255, 0.08); border-color: var(--border-2); }
+    .pg-btn svg { width: 14px; height: 14px; }
+    .play-note { margin: 18px auto 0; text-align: center; color: var(--dim); font-size: 12.5px; }
+
+    /* ---------- showcase ---------- */
+    .tabs { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px; width: fit-content; max-width: 100%; margin: 0 auto 26px; padding: 5px; border-radius: 14px; border: 1px solid var(--border); background: rgba(255, 255, 255, 0.03); }
+    .tab { border: 0; background: transparent; color: var(--muted); font-size: 13.5px; font-weight: 600; padding: 9px 16px; border-radius: 10px; cursor: pointer; transition: color 0.15s, background 0.15s, box-shadow 0.15s; }
+    .tab:hover { color: var(--text); }
+    .tab[aria-selected="true"] { color: #fff; background: linear-gradient(135deg, rgba(129, 140, 248, 0.36), rgba(168, 85, 247, 0.34)); box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.45); }
+    .shot-stage { position: relative; border-radius: 24px; padding: 10px; border: 1px solid var(--border); background: linear-gradient(160deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.018)); box-shadow: 0 34px 80px rgba(0, 0, 0, 0.46); max-width: 900px; margin: 0 auto; }
+    .shot-panel { margin: 0; }
+    .shot-panel[hidden] { display: none; }
+    .shot-panel img { display: block; width: 100%; height: auto; border-radius: 15px; border: 1px solid rgba(255, 255, 255, 0.06); }
+    .shot-panel figcaption { padding: 14px 10px 6px; text-align: center; color: var(--muted); font-size: 13.5px; line-height: 1.7; }
+    .shot-panel.fade-in { animation: panelIn 0.35s ease; }
+    @keyframes panelIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    .gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 26px; }
+    .gcard { display: flex; flex-direction: column; border-radius: 20px; overflow: hidden; border: 1px solid var(--border); background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.014)); transition: transform 0.2s, border-color 0.2s; }
+    .gcard:hover { transform: translateY(-3px); border-color: rgba(167, 139, 250, 0.3); }
+    .gmedia { position: relative; background: #0a0c12; border-bottom: 1px solid var(--border); }
+    .gmedia img { display: block; width: 100%; height: auto; }
+    .gmedia .tag { position: absolute; top: 12px; left: 12px; padding: 4px 9px; border-radius: 999px; background: rgba(9, 9, 11, 0.72); border: 1px solid rgba(255, 255, 255, 0.14); color: #d5ccff; font-size: 11px; font-weight: 600; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+    .gcopy { padding: 18px 20px 20px; }
+    .gcopy h3 { margin: 0 0 6px; font-size: 16.5px; font-weight: 680; }
+    .gcopy p { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.75; }
+
+    /* ---------- steps ---------- */
+    .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+    .step { position: relative; padding: 26px 24px 28px; border-radius: 18px; border: 1px solid var(--border); background: linear-gradient(180deg, rgba(255, 255, 255, 0.038), rgba(255, 255, 255, 0.012)); }
+    .step-num { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; margin-bottom: 16px; font-size: 14px; font-weight: 700; color: #fff; background: var(--grad); box-shadow: 0 8px 22px rgba(139, 92, 246, 0.34); }
+    .step h3 { margin: 0 0 8px; font-size: 17px; font-weight: 680; }
+    .step p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.75; }
+
+    /* ---------- download ---------- */
+    .download-card {
+      position: relative; overflow: hidden; border-radius: 28px; padding: 46px;
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      background:
+        radial-gradient(620px 320px at 12% 0%, rgba(129, 140, 248, 0.24), transparent 65%),
+        radial-gradient(520px 320px at 92% 100%, rgba(236, 72, 153, 0.16), transparent 64%),
+        linear-gradient(180deg, #14141d, #0d0d13);
+      box-shadow: 0 40px 90px rgba(0, 0, 0, 0.5);
+    }
+    .dl-grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 38px; align-items: center; }
+    .dl-main h2 { margin: 0 0 10px; font-size: clamp(28px, 3.2vw, 38px); font-weight: 750; letter-spacing: -0.03em; }
+    .dl-main > p { margin: 0 0 24px; color: var(--muted); font-size: 15px; line-height: 1.8; }
+    .dl-file { display: flex; align-items: center; gap: 14px; padding: 14px 16px; margin-bottom: 18px; border-radius: 16px; border: 1px solid var(--border-2); background: rgba(9, 9, 11, 0.5); }
+    .dl-file .ext { width: 42px; height: 42px; flex: none; border-radius: 11px; display: grid; place-items: center; color: #fff; font-size: 10.5px; font-weight: 800; letter-spacing: 0.04em; background: linear-gradient(135deg, #6366f1, #a855f7 60%, #ec4899); box-shadow: 0 8px 22px rgba(139, 92, 246, 0.32); }
+    .dl-file .fname { font-size: 14.5px; font-weight: 600; word-break: break-all; }
+    .dl-file .fmeta { margin-top: 2px; font-size: 12.5px; color: var(--muted); }
+    .dl-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .dl-side { display: flex; flex-direction: column; gap: 14px; }
+    .dl-check { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+    .dl-check li { display: flex; gap: 10px; color: var(--muted); font-size: 14px; line-height: 1.65; }
+    .dl-check svg { width: 18px; height: 18px; flex: none; margin-top: 2px; color: #a78bfa; }
+    .dl-check b { color: var(--text); font-weight: 600; }
+
+    /* ---------- faq ---------- */
+    .faq { max-width: 820px; margin: 0 auto; display: grid; gap: 12px; }
+    .faq details { border: 1px solid var(--border); border-radius: 16px; background: rgba(255, 255, 255, 0.026); overflow: hidden; transition: border-color 0.2s, background 0.2s; }
+    .faq details[open] { border-color: rgba(167, 139, 250, 0.28); background: rgba(255, 255, 255, 0.038); }
+    .faq summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 22px; font-size: 15.5px; font-weight: 600; cursor: pointer; }
+    .faq summary::-webkit-details-marker { display: none; }
+    .faq summary .plus { position: relative; width: 16px; height: 16px; flex: none; color: var(--muted); transition: transform 0.2s, color 0.2s; }
+    .faq summary .plus::before, .faq summary .plus::after { content: ""; position: absolute; left: 50%; top: 50%; width: 12px; height: 1.5px; border-radius: 2px; background: currentColor; transform: translate(-50%, -50%); transition: transform 0.2s; }
+    .faq summary .plus::after { transform: translate(-50%, -50%) rotate(90deg); }
+    .faq details[open] summary .plus { color: var(--accent); }
+    .faq details[open] summary .plus::after { transform: translate(-50%, -50%) rotate(0deg); }
+    .faq .faq-body { padding: 0 22px 20px; color: var(--muted); font-size: 14px; line-height: 1.85; }
+    .faq .faq-body code { font-family: "Cascadia Code", Consolas, monospace; font-size: 12.5px; padding: 2px 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.06); color: #d4d4e4; }
+
+    /* ---------- footer ---------- */
+    footer { border-top: 1px solid var(--border); padding: 42px 0 56px; color: var(--muted); font-size: 13.5px; }
+    .foot-in { display: flex; justify-content: space-between; align-items: flex-start; gap: 26px; flex-wrap: wrap; }
+    .foot-brand { display: flex; align-items: center; gap: 10px; font-weight: 650; color: var(--text); margin-bottom: 8px; }
+    .foot-brand img { width: 26px; height: 26px; border-radius: 8px; }
+    .foot-desc { margin: 0; color: var(--dim); max-width: 320px; line-height: 1.7; }
+    .foot-links { display: flex; gap: 18px; flex-wrap: wrap; }
+    .foot-links a { color: var(--muted); transition: color 0.15s; }
+    .foot-links a:hover { color: var(--text); }
+    .foot-copy { width: 100%; padding-top: 22px; border-top: 1px solid rgba(255, 255, 255, 0.05); color: var(--dim); font-size: 12.5px; }
+
+    /* ---------- reveal ---------- */
+    .js .reveal { opacity: 0; transform: translateY(18px); transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); }
+    .js .reveal.in { opacity: 1; transform: none; }
+
+    /* ---------- responsive ---------- */
+    @media (max-width: 1024px) {
+      .feat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .play-grid { grid-template-columns: 1fr; }
+      .pg-stage { min-height: 440px; }
+      .hero-grid { gap: 38px; }
+    }
+    @media (max-width: 900px) {
+      .hero { padding: 40px 0 28px; }
+      .hero-grid { grid-template-columns: 1fr; }
+      .hero-lead { max-width: 640px; }
+      .dl-grid { grid-template-columns: 1fr; gap: 28px; }
+      .steps { grid-template-columns: 1fr; }
+      .section { padding: 76px 0; }
+    }
+    @media (max-width: 760px) {
+      .nav-links { display: none; }
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .stat:nth-child(3) { border-left: 0; }
+      .stat:nth-child(n + 3) { border-top: 1px solid var(--border); }
+      .gallery { grid-template-columns: 1fr; }
+      .download-card { padding: 30px 24px; }
+      .wrap { padding: 0 18px; }
+      .sec-head { margin-bottom: 34px; }
+      .play-grid { gap: 14px; }
+      .hero-visual::before { inset: -26px -8px; border-radius: 32px; }
+    }
+    @media (max-width: 560px) {
+      .feat-grid { grid-template-columns: 1fr; }
+      .pg-stage { padding: 62px 18px 150px; }
+      .pg-doc p { font-size: 16.5px; }
+      .pg-presets { grid-template-columns: 1fr; }
+      .hero-cta .btn { flex: 1 1 auto; }
+      .nav-in { height: 58px; gap: 10px; }
+      .hero h1 { letter-spacing: -0.03em; }
+      .dl-file { align-items: flex-start; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+      .js .reveal { opacity: 1; transform: none; }
     }
   </style>
+  <script>document.documentElement.classList.add("js");</script>
 </head>
 <body>
-  <header>
-    <div class="wrap">
-      <div class="logo">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v3a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 9.5v-3Z" />
-          <path d="M8 19h8M12 12v7" />
-        </svg>
-      </div>
-      <h1>PopDock</h1>
-      <p class="tagline">选中文字，即刻唤出动作栏。Windows 上的 PopClip 替代品，更快、更好看、更可自定义。</p>
-      <div class="badges">
-        <span class="badge">Rust + Tauri v2</span>
-        <span class="badge">Windows 10/11</span>
-        <span class="badge">免费开源 · MIT</span>
-      </div>
-      <div class="actions">
-        <a id="download-link" class="btn primary" href="#download">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          立即下载
+  <div class="bg-decor" aria-hidden="true"></div>
+
+  <!-- ============ NAV ============ -->
+  <header class="nav" id="nav">
+    <div class="nav-in">
+      <a class="brand" href="#top" aria-label="PopDock 首页">
+        <img src="assets/logo.png" alt="" width="30" height="30" />
+        <span>PopDock</span>
+      </a>
+      <nav class="nav-links" aria-label="页面导航">
+        <a href="#features">功能</a>
+        <a href="#playground">实时演示</a>
+        <a href="#showcase">界面</a>
+        <a href="#download">下载</a>
+        <a href="#faq">常见问题</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="nav-gh" href="https://github.com/zyhcs/popdock" target="_blank" rel="noopener" aria-label="GitHub 仓库" title="GitHub 仓库">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.09 3.29 9.4 7.86 10.93.58.11.79-.25.79-.56v-2.18c-3.2.69-3.87-1.54-3.87-1.54-.52-1.32-1.28-1.67-1.28-1.67-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11.1 11.1 0 0 1 5.82 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.8 1.19 1.83 1.19 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.68.8.56C20.71 21.4 24 17.09 24 12c0-6.35-5.15-11.5-11.5-11.5Z"/></svg>
         </a>
-        <a class="btn secondary" href="https://github.com/zyhcs/popdock" target="_blank" rel="noopener">
-          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.09 3.29 9.4 7.86 10.93.58.11.79-.25.79-.56v-2.18c-3.2.69-3.87-1.54-3.87-1.54-.52-1.32-1.28-1.67-1.28-1.67-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11.1 11.1 0 0 1 5.82 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.8 1.19 1.83 1.19 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.68.8.56C20.71 21.4 24 17.09 24 12c0-6.35-5.15-11.5-11.5-11.5Z"/></svg>
-          GitHub 仓库
+        <a class="btn btn-primary btn-sm" id="nav-download" href="#download">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          下载
         </a>
       </div>
-      <p class="note">最新版本：v0.6.0 · 支持 Windows 10/11 · 安装包约 1.4 MB</p>
     </div>
   </header>
 
-  <main>
-    <section>
+  <main id="top">
+    <!-- ============ HERO ============ -->
+    <section class="hero">
       <div class="wrap">
-        <h2>它能做什么</h2>
-        <p class="subtitle">在任何应用中划选文字，松开鼠标即可获得一行动作按钮。</p>
-        <div class="features">
-          <div class="feature">
-            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></div>
-            <h3>复制 / 剪切 / 粘贴</h3>
-            <p>无需回到菜单栏，一键完成剪贴板操作。</p>
-          </div>
-          <div class="feature">
-            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg></div>
-            <h3>搜索与翻译</h3>
-            <p>内置 Bing / Google / Baidu / DuckDuckGo 和翻译入口，一键跳转浏览器。</p>
-          </div>
-          <div class="feature">
-            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v4"/></svg></div>
-            <h3>朗读与文本处理</h3>
-            <p>系统语音朗读、大小写转换、整理空白、字数统计，随叫随到。</p>
-          </div>
-          <div class="feature">
-            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></div>
-            <h3>贴到屏幕</h3>
-            <p>把选中的文字钉成置顶毛玻璃贴纸：跟随主题与强调色，带悬停气泡、字数统计与入场动画，可拖动、复制、一键关闭。</p>
-          </div>
-          <div class="feature">
-            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-9 9m9-9a9 9 0 0 0-9-9m9 9H3m9 9a9 9 0 0 1-9-9m9 9c1.66 0 3-4.03 3-9s-1.34-9-3-9m0 18c-1.66 0-3-4.03-3-9s1.34-9 3-9"/></svg></div>
-            <h3>应用内更新</h3>
-            <p>启动时自动检查 GitHub 新版本（可开关），发现新版本时托盘即时提示；应用内下载并一键覆盖安装到原目录，失败时可跳转官网下载。</p>
-          </div>
-          <div class="feature">
-            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></div>
-            <h3>任意拖拽排序</h3>
-            <p>设置页按住动作左侧手柄即可拖动，气泡、插入线、自动滚动一应俱全。</p>
-          </div>
-          <div class="feature">
-            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg></div>
-            <h3>历史记录</h3>
-            <p>自动记录复制、粘贴、打开的链接与编辑结果。托盘右键「历史记录…」即可搜索、筛选、分组回看，默认保留 30 天，周期与条数可调。</p>
-          </div>
-          <div class="feature">
-            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/><path d="M1 14h6M9 8h6M17 16h6"/></svg></div>
-            <h3>尺寸、颜色与动画</h3>
-            <p>设置页按「外观 / 通用 / 动作栏 / 历史记录 / 更新」页签分区；图标大小、字号、边距、强调色与动画全部可调，六套预设方案，预览自动循环演示（含未保存设置）。</p>
-          </div>
-          <div class="feature">
-            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></div>
-            <h3>位置可配置</h3>
-            <p>动作栏可固定在光标上方、下方或自动避让；提示气泡也能上下切换。</p>
-          </div>
-          <div class="feature">
-            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></svg></div>
-            <h3>轻量高性能</h3>
-            <p>基于 Rust + Tauri v2，内存占用仅约 25 MB，启动快、不占托盘空间。</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section>
-      <div class="wrap">
-        <h2>界面预览</h2>
-        <p class="subtitle">毛玻璃动作栏、自定义悬停气泡、历史记录面板，以及可自由定制的设置页。</p>
-        <div class="screenshots">
-          <figure class="shot">
-            <img src="assets/screenshot-bar.png" alt="PopDock 动作栏与悬停气泡" loading="lazy" />
-            <figcaption>划选文本后弹出的动作栏，悬停按钮显示自绘气泡。</figcaption>
-          </figure>
-          <figure class="shot">
-            <img src="assets/screenshot-pin.png" alt="贴到屏幕：置顶便签卡片" loading="lazy" />
-            <figcaption>「贴到屏幕」把选中的文字钉成一张置顶毛玻璃贴纸，跟随主题与强调色，带复制 / 关闭悬停气泡与字数统计，可拖动、复制或一键关闭。</figcaption>
-          </figure>
-          <figure class="shot">
-            <img src="assets/screenshot-history.png" alt="PopDock 历史记录面板" loading="lazy" />
-            <figcaption>历史记录面板：按日期分组、按类型筛选、关键词搜索，支持点击复制、打开链接与展开长文本；默认保存在安装目录的 history 文件夹，保留 30 天。</figcaption>
-          </figure>
-          <figure class="shot">
-            <img src="assets/screenshot-appearance.png" alt="PopDock 外观设置：预设方案、尺寸、强调色与动画" loading="lazy" />
-            <figcaption>外观页签：六套预设方案一键套用，图标大小、字号、边距、强调色、出现/悬停/气泡动画均可自由调整；预览会按当前（含未保存的）设置自动循环演示出现动画、悬停反馈与提示气泡。</figcaption>
-          </figure>
-          <figure class="shot">
-            <img src="assets/screenshot-reorder.png" alt="拖拽排序动作" loading="lazy" />
-            <figcaption>动作栏页签：拖拽「复制」到「搜索」之后，显示插入线与跟随浮标，松开即调整动作顺序。</figcaption>
-          </figure>
-          <figure class="shot">
-            <img src="assets/screenshot-settings.png" alt="PopDock 设置面板" loading="lazy" />
-            <figcaption>页签式设置面板：外观 / 通用 / 动作栏 / 历史记录 / 更新分区切换，通用页集中管理动作栏位置、提示气泡位置、触发方式与服务。</figcaption>
-          </figure>
-        </div>
-      </div>
-    </section>
-
-    <section id="download">
-      <div class="wrap">
-        <div class="download">
-          <h2>下载 PopDock</h2>
-          <p>选择适合你的安装方式，下载即用。</p>
-          <div class="dl-card">
-            <div class="row">
-              <div>
-                <div class="file">PopDock_0.6.0_x64-setup.exe</div>
-                <div class="meta">Windows 10/11 · NSIS 安装包 · 约 1.4 MB · 推荐</div>
-              </div>
-              <a id="setup-link" class="btn primary" href="https://github.com/zyhcs/popdock/releases/download/v0.6.0/PopDock_0.6.0_x64-setup.exe">
-                下载安装包
+        <div class="hero-grid">
+          <div class="hero-copy">
+            <span class="pill"><span class="ver">v0.7.0</span>Windows 10 / 11 · 免费开源</span>
+            <h1>选中文字，<br /><span class="grad-text">即刻唤出动作栏。</span></h1>
+            <p class="hero-lead">PopDock 常驻系统托盘。在任意应用里划选或双击选中一段文字，鼠标旁立刻浮现一条毛玻璃质感的悬浮动作栏：复制、贴到屏幕、搜索、翻译、朗读、整理文本、字数统计……一步完成，而且不抢焦点。</p>
+            <div class="hero-cta">
+              <a class="btn btn-primary" id="download-link" href="#download">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                立即下载
+              </a>
+              <a class="btn btn-secondary" href="https://github.com/zyhcs/popdock" target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.09 3.29 9.4 7.86 10.93.58.11.79-.25.79-.56v-2.18c-3.2.69-3.87-1.54-3.87-1.54-.52-1.32-1.28-1.67-1.28-1.67-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11.1 11.1 0 0 1 5.82 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.8 1.19 1.83 1.19 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.68.8.56C20.71 21.4 24 17.09 24 12c0-6.35-5.15-11.5-11.5-11.5Z"/></svg>
+                查看源码
               </a>
             </div>
+            <div class="hero-meta">
+              <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>安装包约 1.4 MB</span>
+              <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>13 个内置动作</span>
+              <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7V4h16v3M9 20h6M12 4v16"/></svg>Windows 10 / 11 x64</span>
+            </div>
           </div>
-          <p class="note">也可在 <a href="https://github.com/zyhcs/popdock/releases">Releases 页面</a> 查看所有历史版本。</p>
+
+          <div class="hero-visual">
+            <div class="demo-frame">
+              <span class="frame-tag"><span class="rec"></span>真实应用录屏</span>
+              <div class="demo-frame-inner">
+                <img src="assets/demo-flow.webp" width="960" height="503" alt="PopDock 实际使用演示：划选一段文字后动作栏浮现，悬停不同动作显示提示气泡，点击「贴到屏幕」生成一张置顶贴纸，再点击复制按钮完成复制。" />
+              </div>
+            </div>
+            <div class="demo-steps" aria-label="演示步骤">
+              <span><b>01</b>划选文字</span>
+              <span><b>02</b>动作栏浮现</span>
+              <span><b>03</b>悬停气泡</span>
+              <span><b>04</b>贴到屏幕</span>
+              <span><b>05</b>一键复制</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ STATS ============ -->
+    <section class="wrap reveal" aria-label="产品数据">
+      <div class="stats">
+        <div class="stat"><b>13</b><span>内置动作，覆盖剪贴板、网页与文本处理</span></div>
+        <div class="stat"><b>6</b><span>套外观预设，尺寸 / 颜色 / 动画逐项可调</span></div>
+        <div class="stat"><b>5</b><span>个设置页签：外观 / 通用 / 动作栏 / 历史记录 / 更新</span></div>
+        <div class="stat"><b>~1.4 MB</b><span>安装包体积，基于 Rust + Tauri v2</span></div>
+      </div>
+    </section>
+
+    <!-- ============ FEATURES ============ -->
+    <section class="section" id="features">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <span class="eyebrow">功能</span>
+          <h2>一个动作栏，接管日常小动作</h2>
+          <p class="lead">把最常用的文字操作放到鼠标旁边，不必再在菜单、快捷键和窗口之间来回切换。</p>
+        </div>
+        <div class="feat-grid">
+          <article class="feat reveal">
+            <div class="fic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2.5 2.5 0 0 1 2.5-2.5H16"/></svg></div>
+            <h3>13 个内置动作</h3>
+            <p>复制、剪切、粘贴、贴到屏幕、搜索、翻译、打开链接、朗读、大小写转换、整理文本与字数统计；「打开链接」仅在选中网址时出现。</p>
+          </article>
+          <article class="feat reveal">
+            <div class="fic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></div>
+            <h3>贴到屏幕</h3>
+            <p>把选中的文字钉成置顶毛玻璃贴纸：跟随主题与强调色，自带字数统计、复制与关闭按钮，可拖动、可一键关闭，跨窗口随时对照。</p>
+          </article>
+          <article class="feat reveal">
+            <div class="fic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></svg></div>
+            <h3>页签式设置</h3>
+            <p>外观 / 通用 / 动作栏 / 历史记录 / 更新五个页签分区切换，不用在长页面里滚动；支持方向键切换，并记住上次停留的位置。</p>
+          </article>
+          <article class="feat reveal">
+            <div class="fic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/><path d="M1.5 14h5M9.5 8h5M17.5 16h5"/></svg></div>
+            <h3>外观自由定制</h3>
+            <p>图标大小、字号、边距、强调色、出现 / 悬停 / 气泡动画全部可调，内置六套预设方案；设置页里的实时预览会按当前设置自动循环演示。</p>
+          </article>
+          <article class="feat reveal">
+            <div class="fic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg></div>
+            <h3>历史记录</h3>
+            <p>自动记录复制、剪切、粘贴、链接、搜索、翻译、贴纸与文本编辑结果。可按关键词搜索、按类型筛选、按日期分组回看，默认保留 30 天、最多 1000 条。</p>
+          </article>
+          <article class="feat reveal">
+            <div class="fic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg></div>
+            <h3>应用内更新</h3>
+            <p>启动时后台检查 GitHub 上的新版本（可关闭），发现更新时托盘即时提示；设置页内下载安装包、实时进度、一键覆盖安装并自动重启。</p>
+          </article>
+          <article class="feat reveal">
+            <div class="fic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></div>
+            <h3>不抢焦点</h3>
+            <p>悬浮动作栏弹出与点击都不会夺走当前窗口的焦点，选区保持高亮；剪切、粘贴与文本替换直接作用于原来的应用。</p>
+          </article>
+          <article class="feat reveal">
+            <div class="fic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></svg></div>
+            <h3>轻量常驻</h3>
+            <p>Rust 内核搭配系统 WebView2，不随应用打包浏览器内核；界面用原生 TypeScript 与 CSS 写成，安装包约 1.4 MB，关闭设置窗口不退出。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ PLAYGROUND ============ -->
+    <section class="section" id="playground">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <span class="eyebrow">实时演示</span>
+          <h2>调一调，找到顺手的样子</h2>
+          <p class="lead">下面这张动作栏可以直接上手：切换主题、预设、尺寸、强调色与动画，所有改动立即生效。把鼠标移到按钮上看提示气泡，点「贴到屏幕」还能试试贴纸卡片。</p>
+        </div>
+
+        <div class="play-grid reveal">
+          <div class="pg-stage" id="pgStage" data-theme="dark" data-bar-anim="zoom" data-hover="glow" data-tip-anim="pop" data-tip-pos="above" aria-label="动作栏实时预览">
+            <span class="pg-badge"><i></i>实时预览 · 可交互</span>
+            <span class="pg-state" id="pgState">自动演示已暂停</span>
+
+            <div class="pg-doc" aria-hidden="true">
+              <div class="kicker">灵感笔记 / 产品手记</div>
+              <p>把常用动作放到鼠标旁边——<span class="sel" id="pgSel">选中一段文字，复制、搜索、翻译与贴到屏幕，全都一步完成。</span></p>
+            </div>
+
+            <div class="pg-barwrap">
+              <div class="pg-bar anim" id="pgBar" role="toolbar" aria-label="动作栏预览">
+                <button type="button" class="pg-act" data-act="copy" aria-label="复制">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2.5 2.5 0 0 1 2.5-2.5H16"/></svg>
+                  <span class="pg-tip" data-tip>复制</span>
+                </button>
+                <button type="button" class="pg-act" data-act="case" aria-label="大小写">
+                  <span class="pg-txt">Aa</span>
+                  <span class="pg-tip" data-tip>大小写</span>
+                </button>
+                <span class="pg-sep" aria-hidden="true"></span>
+                <button type="button" class="pg-act" data-act="search" aria-label="搜索">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4-4"/></svg>
+                  <span class="pg-tip" data-tip>搜索</span>
+                </button>
+                <button type="button" class="pg-act" data-act="pin" aria-label="贴到屏幕">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
+                  <span class="pg-tip" data-tip>贴到屏幕</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="pg-pin" id="pgPin" hidden>
+              <div class="pg-pin-head">
+                <span class="pg-pin-title">
+                  <span class="pg-pin-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></span>
+                  <span class="pg-pin-tt"><b>贴纸</b><span>始终置顶 · 拖动移动</span></span>
+                </span>
+                <span class="pg-pin-tools">
+                  <button type="button" class="pg-pin-tool" id="pgPinCopy" aria-label="复制文字">
+                    <svg class="ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2.5 2.5 0 0 1 2.5-2.5H16"/></svg>
+                    <svg class="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+                    <span class="pg-pin-tip" id="pgPinTip">复制文字</span>
+                  </button>
+                  <button type="button" class="pg-pin-tool" id="pgPinClose" aria-label="关闭贴纸">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                  </button>
+                </span>
+              </div>
+              <div class="pg-pin-body" id="pgPinBody">选中一段文字，复制、搜索、翻译与贴到屏幕，全都一步完成。</div>
+              <div class="pg-pin-foot"><span>拖动标题栏移动 · Esc 关闭</span><span id="pgPinCount">28 字</span></div>
+            </div>
+          </div>
+
+          <div class="pg-panel" id="pgPanel" aria-label="外观选项">
+            <div class="pg-row">
+              <span class="pg-label">主题</span>
+              <div class="pg-seg" data-group="theme" role="group" aria-label="主题">
+                <button type="button" data-val="system" aria-pressed="false">跟随系统</button>
+                <button type="button" data-val="dark" aria-pressed="true">深色</button>
+                <button type="button" data-val="light" aria-pressed="false">浅色</button>
+              </div>
+            </div>
+            <div class="pg-row wide">
+              <span class="pg-label">预设方案</span>
+              <div class="pg-presets" id="pgPresets"></div>
+            </div>
+            <div class="pg-row">
+              <span class="pg-label">图标大小</span>
+              <div class="pg-range"><input type="range" id="pgIcon" min="12" max="30" step="1" value="20" aria-label="图标大小" /><output id="pgIconOut">20 px</output></div>
+            </div>
+            <div class="pg-row">
+              <span class="pg-label">字体大小</span>
+              <div class="pg-range"><input type="range" id="pgFont" min="10" max="20" step="1" value="14" aria-label="字体大小" /><output id="pgFontOut">14 px</output></div>
+            </div>
+            <div class="pg-row">
+              <span class="pg-label">边距</span>
+              <div class="pg-range"><input type="range" id="pgPad" min="0" max="16" step="1" value="7" aria-label="图标与边框的边距" /><output id="pgPadOut">7 px</output></div>
+            </div>
+            <div class="pg-row">
+              <span class="pg-label">强调色</span>
+              <div class="pg-swatches" id="pgSwatches" role="group" aria-label="强调色"></div>
+            </div>
+            <div class="pg-row">
+              <span class="pg-label">出现动画</span>
+              <div class="pg-seg" data-group="barAnim" role="group" aria-label="出现动画">
+                <button type="button" data-val="pop" aria-pressed="false">弹出</button>
+                <button type="button" data-val="fade" aria-pressed="false">淡入</button>
+                <button type="button" data-val="slide" aria-pressed="false">上滑</button>
+                <button type="button" data-val="zoom" aria-pressed="true">缩放</button>
+                <button type="button" data-val="bounce" aria-pressed="false">回弹</button>
+                <button type="button" data-val="none" aria-pressed="false">无</button>
+              </div>
+            </div>
+            <div class="pg-row">
+              <span class="pg-label">悬停动画</span>
+              <div class="pg-seg" data-group="hover" role="group" aria-label="悬停动画">
+                <button type="button" data-val="highlight" aria-pressed="false">高亮</button>
+                <button type="button" data-val="lift" aria-pressed="false">上浮</button>
+                <button type="button" data-val="glow" aria-pressed="true">光晕</button>
+                <button type="button" data-val="scale" aria-pressed="false">放大</button>
+                <button type="button" data-val="none" aria-pressed="false">无</button>
+              </div>
+            </div>
+            <div class="pg-row">
+              <span class="pg-label">气泡动画</span>
+              <div class="pg-seg" data-group="tipAnim" role="group" aria-label="气泡动画">
+                <button type="button" data-val="pop" aria-pressed="true">弹出</button>
+                <button type="button" data-val="fade" aria-pressed="false">淡入</button>
+                <button type="button" data-val="slide" aria-pressed="false">滑动</button>
+                <button type="button" data-val="none" aria-pressed="false">无</button>
+              </div>
+            </div>
+            <div class="pg-row">
+              <span class="pg-label">气泡位置</span>
+              <div class="pg-seg" data-group="tipPos" role="group" aria-label="气泡位置">
+                <button type="button" data-val="above" aria-pressed="true">动作栏上方</button>
+                <button type="button" data-val="below" aria-pressed="false">动作栏下方</button>
+              </div>
+            </div>
+            <div class="pg-foot">
+              <label class="pg-switch"><input type="checkbox" id="pgAuto" checked /><span class="pg-track"></span><span>自动演示</span></label>
+              <button type="button" class="pg-btn" id="pgReplay">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                重播预览动画
+              </button>
+            </div>
+          </div>
+        </div>
+        <p class="play-note reveal">以上为网页内实时模拟；实际外观参数与 PopDock 设置页「外观」一一对应。</p>
+      </div>
+    </section>
+
+    <!-- ============ SHOWCASE ============ -->
+    <section class="section" id="showcase">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <span class="eyebrow">界面预览</span>
+          <h2>每一处都能按自己的习惯来</h2>
+          <p class="lead">页签式设置页把外观、通用、动作栏、历史记录与更新分开管理；下面是实际运行界面的截图与录屏。</p>
+        </div>
+
+        <div class="tabs reveal" role="tablist" id="shotTabs" aria-label="设置页页签">
+          <button type="button" class="tab" role="tab" data-shot="appearance" aria-selected="true">外观</button>
+          <button type="button" class="tab" role="tab" data-shot="general" aria-selected="false">通用</button>
+          <button type="button" class="tab" role="tab" data-shot="actions" aria-selected="false">动作栏</button>
+          <button type="button" class="tab" role="tab" data-shot="histsettings" aria-selected="false">历史记录</button>
+          <button type="button" class="tab" role="tab" data-shot="update" aria-selected="false">更新</button>
+        </div>
+
+        <div class="shot-stage reveal">
+          <figure class="shot-panel" data-panel="appearance">
+            <img src="assets/screenshot-appearance.png" width="1000" height="892" alt="PopDock 设置页「外观」页签：主题、六套预设方案、实时预览、图标大小、字号、边距、强调色与动画选项" />
+            <figcaption>外观页签：六套预设方案一键套用，图标 / 字号 / 边距 / 强调色与出现、悬停、气泡动画逐项可调；预览区自动循环演示。</figcaption>
+          </figure>
+          <figure class="shot-panel" data-panel="general" hidden>
+            <img src="assets/screenshot-general.png" width="1000" height="892" alt="PopDock 设置页「通用」页签：动作栏位置、提示气泡位置、触发方式、触发延迟、文本上限与服务设置" loading="lazy" />
+            <figcaption>通用页签：动作栏位置、提示气泡位置、划选 / 双击触发、触发延迟、文本上限与搜索引擎、翻译服务。</figcaption>
+          </figure>
+          <figure class="shot-panel" data-panel="actions" hidden>
+            <img src="assets/screenshot-actions.png" width="1000" height="892" alt="PopDock 设置页「动作栏」页签：拖动动作左侧手柄调整顺序，显示跟随浮标与插入线" loading="lazy" />
+            <figcaption>动作栏页签：开关控制每个动作是否显示，按住手柄上下拖动即可排序，也可以使用 ↑ ↓ 微调。</figcaption>
+          </figure>
+          <figure class="shot-panel" data-panel="histsettings" hidden>
+            <img src="assets/screenshot-history-settings.png" width="1000" height="892" alt="PopDock 设置页「历史记录」页签：记录开关、保留天数、最多保留条数、存储目录与管理入口" loading="lazy" />
+            <figcaption>历史记录页签：设置保留天数、条数与存储位置，一键打开历史面板或清空记录。</figcaption>
+          </figure>
+          <figure class="shot-panel" data-panel="update" hidden>
+            <img src="assets/screenshot-update.png" width="1000" height="892" alt="PopDock 设置页「更新」页签：启动时自动检查更新开关、当前版本、检查更新按钮" loading="lazy" />
+            <figcaption>更新页签：启动时自动检查新版本（可关闭），发现更新后在页内下载并一键覆盖安装。</figcaption>
+          </figure>
+        </div>
+
+        <div class="gallery">
+          <article class="gcard reveal">
+            <div class="gmedia">
+              <img src="assets/demo-preview.webp" width="680" height="289" alt="设置页实时预览自动循环演示：动作栏出现，悬停按钮依次显示「复制」「大小写」「搜索」「贴到屏幕」气泡" loading="lazy" />
+              <span class="tag">真实录屏</span>
+            </div>
+            <div class="gcopy">
+              <h3>自动循环演示</h3>
+              <p>设置页的预览区会按当前设置（含未保存的修改）自动循环演示出现动画、悬停反馈与提示气泡；鼠标移入即暂停，移出继续。</p>
+            </div>
+          </article>
+
+          <article class="gcard reveal">
+            <div class="gmedia">
+              <img src="assets/screenshot-pin.png" width="1200" height="581" alt="贴到屏幕生成的置顶毛玻璃贴纸卡片，底栏显示字数，复制按钮变为绿色已复制状态" loading="lazy" />
+              <span class="tag">真实截图</span>
+            </div>
+            <div class="gcopy">
+              <h3>贴到屏幕</h3>
+              <p>把选中的文字钉成一张置顶毛玻璃贴纸：跟随主题与强调色，带复制 / 关闭按钮与字数统计，可拖动、可一键关闭，复制后按钮与气泡变为「已复制」。</p>
+            </div>
+          </article>
+
+          <article class="gcard reveal">
+            <div class="gmedia">
+              <img src="assets/screenshot-history.png" width="1000" height="788" alt="PopDock 历史记录面板：按日期分组展示复制、链接、翻译、贴纸等记录，支持搜索与类型筛选" loading="lazy" />
+              <span class="tag">真实截图</span>
+            </div>
+            <div class="gcopy">
+              <h3>历史记录面板</h3>
+              <p>按日期分组、按类型筛选、关键词搜索；点击即可复制、打开链接、展开长文本或删除单条。记录默认保存在安装目录的 history 文件夹，只留在本机。</p>
+            </div>
+          </article>
+
+          <article class="gcard reveal">
+            <div class="gmedia">
+              <img src="assets/screenshot-bar.png" width="1200" height="420" alt="PopDock 动作栏在实际文档上浮现：悬停在图钉按钮上显示「贴到屏幕」气泡，其余按钮包括复制、剪切、粘贴、搜索、翻译、朗读、大小写、整理文本与字数统计" loading="lazy" />
+              <span class="tag">真实截图</span>
+            </div>
+            <div class="gcopy">
+              <h3>毛玻璃动作栏</h3>
+              <p>划选文字后在光标旁浮现；悬停按钮显示自绘提示气泡，强调色、图标大小、字号、边距与动效都可以在设置里自由调整。</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ STEPS ============ -->
+    <section class="section" id="how">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <span class="eyebrow">快速上手</span>
+          <h2>三步，把常用操作放到手边</h2>
+          <p class="lead">安装完成后常驻系统托盘，随时可用，不需要额外配置。</p>
+        </div>
+        <div class="steps">
+          <article class="step reveal">
+            <div class="step-num">1</div>
+            <h3>下载并安装</h3>
+            <p>运行安装包，按向导完成安装。PopDock 会常驻系统托盘；关闭设置窗口不会退出，托盘右键菜单可以打开历史记录、设置或退出。</p>
+          </article>
+          <article class="step reveal">
+            <div class="step-num">2</div>
+            <h3>选中文字</h3>
+            <p>在浏览器、文档、聊天窗口或编辑器里拖选一段文字，或者双击选中一个词，松开鼠标即可触发动作栏。</p>
+          </article>
+          <article class="step reveal">
+            <div class="step-num">3</div>
+            <h3>在动作栏里一步完成</h3>
+            <p>复制、剪切、粘贴、贴到屏幕、搜索、翻译、朗读、转换大小写、整理文本、字数统计——点击对应按钮就能完成。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ DOWNLOAD ============ -->
+    <section class="section" id="download">
+      <div class="wrap">
+        <div class="download-card reveal">
+          <div class="dl-grid">
+            <div class="dl-main">
+              <h2>下载 PopDock</h2>
+              <p>Windows 10 / 11（x64）安装包，下载即用。已安装旧版本的用户可以在设置页「更新」中直接下载并覆盖安装。</p>
+              <div class="dl-file">
+                <div class="ext">EXE</div>
+                <div>
+                  <div class="fname">PopDock_0.7.0_x64-setup.exe</div>
+                  <div class="fmeta">NSIS 安装包 · 约 1.4 MB · Windows 10 / 11 x64</div>
+                </div>
+              </div>
+              <div class="dl-actions">
+                <a id="setup-link" class="btn btn-primary" href="https://github.com/zyhcs/popdock/releases/download/v0.7.0/PopDock_0.7.0_x64-setup.exe">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  下载安装包
+                </a>
+                <a class="btn btn-secondary" href="https://github.com/zyhcs/popdock/releases" target="_blank" rel="noopener">查看全部版本</a>
+              </div>
+            </div>
+            <div class="dl-side">
+              <ul class="dl-check">
+                <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><b>单文件安装：</b>运行安装包按向导完成，自动创建快捷方式并常驻系统托盘。</span></li>
+                <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><b>数据留在本机：</b>配置保存在 <code>%APPDATA%\com.zyhcs.popdock</code>，历史记录默认保存在安装目录的 <code>history</code> 文件夹，不会上传网络。</span></li>
+                <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><b>免费开源：</b>基于 MIT 协议开源，使用 Rust 与 Tauri v2 构建，界面由系统自带的 WebView2 渲染。</span></li>
+                <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><b>优雅升级：</b>卸载程序不会删除 <code>history</code> 目录，覆盖安装或卸载重装都保留历史数据。</span></li>
+              </ul>
+              <p style="margin:4px 0 0;color:var(--dim);font-size:12.5px">遇到问题？反馈时附上 <code style="font-family:Consolas,monospace">%TEMP%\popdock.log</code> 日志文件，能更快定位原因。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ FAQ ============ -->
+    <section class="section" id="faq">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <span class="eyebrow">常见问题</span>
+          <h2>使用前可能想知道的事</h2>
+        </div>
+        <div class="faq reveal">
+          <details open>
+            <summary>PopDock 怎么获取我选中的文字？会改到剪贴板吗？<span class="plus" aria-hidden="true"></span></summary>
+            <div class="faq-body">划选或双击选中文字后，PopDock 会短暂向当前窗口发送复制指令读取选区文本，随后立即把剪贴板恢复为原来的文本内容。需要注意：它只备份与恢复剪贴板里的文本；如果原剪贴板是图片或文件，捕获选区后剪贴板会变成选中的文字。</div>
+          </details>
+          <details>
+            <summary>哪些窗口里无法使用？<span class="plus" aria-hidden="true"></span></summary>
+            <div class="faq-body">选区捕获依赖模拟复制，因此对以管理员权限运行的窗口（系统权限隔离）或本身禁止复制的应用无效。浏览器、办公文档、聊天窗口、代码编辑器等常规窗口都可以正常使用。</div>
+          </details>
+          <details>
+            <summary>需要联网吗？数据保存在哪里？<span class="plus" aria-hidden="true"></span></summary>
+            <div class="faq-body">日常使用不需要联网。配置保存在 <code>%APPDATA%\com.zyhcs.popdock\config.json</code>，历史记录默认保存在安装目录下的 <code>history\history.json</code>，都是本机明文文件，不会上传。只有在你使用搜索、翻译、打开链接，或检查更新时才会访问网络。</div>
+          </details>
+          <details>
+            <summary>怎么更新到新版本？<span class="plus" aria-hidden="true"></span></summary>
+            <div class="faq-body">设置页「更新」页签默认开启「启动时自动检查更新」：每次启动在后台检查 GitHub 上的新版本，发现后在托盘提示，点击打开设置页即可下载安装包并一键覆盖安装、自动重启。也可以随时点击「检查更新」手动触发；下载失败或超时时会提供前往官网下载的入口。</div>
+          </details>
+          <details>
+            <summary>怎么退出或卸载 PopDock？<span class="plus" aria-hidden="true"></span></summary>
+            <div class="faq-body">右键点击系统托盘里的 PopDock 图标，选择「退出 PopDock」即可退出；关闭设置窗口不会退出程序。卸载程序不会删除安装目录下的 <code>history</code> 文件夹；如需彻底清除历史数据，请在历史面板或设置页里先清空，再手动删除该文件夹。</div>
+          </details>
+          <details>
+            <summary>支持 macOS 或 Linux 吗？<span class="plus" aria-hidden="true"></span></summary>
+            <div class="faq-body">目前仅支持 Windows 10 / 11（x64）。架构上为其他平台留了余地，但暂时没有可用的 macOS 或 Linux 版本。</div>
+          </details>
         </div>
       </div>
     </section>
   </main>
 
+  <!-- ============ FOOTER ============ -->
   <footer>
     <div class="wrap">
-      <p>© 2026 zyhcs · 使用 <a href="https://github.com/zyhcs/popdock/blob/main/LICENSE" target="_blank" rel="noopener">MIT 协议</a> 开源</p>
-      <p>Made with Rust + Tauri v2</p>
+      <div class="foot-in">
+        <div>
+          <div class="foot-brand"><img src="assets/logo.png" alt="" width="26" height="26" />PopDock</div>
+          <p class="foot-desc">面向 Windows 的划词增强工具：选中文字，即刻唤出动作栏。</p>
+        </div>
+        <div class="foot-links">
+          <a href="https://github.com/zyhcs/popdock" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://github.com/zyhcs/popdock/releases" target="_blank" rel="noopener">Releases</a>
+          <a href="https://github.com/zyhcs/popdock/blob/main/README.md" target="_blank" rel="noopener">开发文档</a>
+          <a href="https://github.com/zyhcs/popdock/blob/main/LICENSE" target="_blank" rel="noopener">MIT 协议</a>
+        </div>
+        <div class="foot-copy">© 2026 zyhcs · 使用 MIT 协议开源 · 基于 Rust + Tauri v2 构建</div>
+      </div>
     </div>
   </footer>
 
   <script>
-    (function() {
-      const latest = 'https://github.com/zyhcs/popdock/releases/download/v0.6.0/PopDock_0.6.0_x64-setup.exe';
-      document.getElementById('download-link').href = latest;
-      document.getElementById('setup-link').href = latest;
+    (function () {
+      "use strict";
+
+      /* ---------- download links & nav state ---------- */
+      var latest = "https://github.com/zyhcs/popdock/releases/download/v0.7.0/PopDock_0.7.0_x64-setup.exe";
+      var dl = document.getElementById("download-link");
+      var setup = document.getElementById("setup-link");
+      if (dl) dl.href = latest;
+      if (setup) setup.href = latest;
+
+      var nav = document.getElementById("nav");
+      function onScroll() {
+        if (nav) nav.classList.toggle("scrolled", window.scrollY > 8);
+      }
+      window.addEventListener("scroll", onScroll, { passive: true });
+      onScroll();
+
+      /* ---------- reveal on scroll ---------- */
+      var reveals = Array.prototype.slice.call(document.querySelectorAll(".reveal"));
+      if ("IntersectionObserver" in window) {
+        var ro = new IntersectionObserver(function (entries) {
+          entries.forEach(function (en) {
+            if (en.isIntersecting) {
+              en.target.classList.add("in");
+              ro.unobserve(en.target);
+            }
+          });
+        }, { rootMargin: "0px 0px -8% 0px", threshold: 0.08 });
+        reveals.forEach(function (el) { ro.observe(el); });
+      } else {
+        reveals.forEach(function (el) { el.classList.add("in"); });
+      }
+
+      /* =========================================================
+         Interactive playground — mirrors the app's appearance settings
+         ========================================================= */
+      var stage = document.getElementById("pgStage");
+      var bar = document.getElementById("pgBar");
+      var stateEl = document.getElementById("pgState");
+      var panel = document.getElementById("pgPanel");
+      if (stage && bar && panel) {
+        var mqReduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+        var mqDark = window.matchMedia("(prefers-color-scheme: dark)");
+
+        var PRESETS = [
+          { id: "classic", name: "经典默认", desc: "标准尺寸 · 主题靛蓝 · 弹出高亮", dot: "#5b63f0", icon: 19, font: 13, pad: 6, accent: "", barAnim: "pop", hover: "highlight", tipAnim: "pop" },
+          { id: "compact", name: "紧凑小巧", desc: "小图标 · 窄边距 · 快速淡入", dot: "#0ea5e9", icon: 15, font: 11, pad: 3, accent: "#0ea5e9", barAnim: "fade", hover: "highlight", tipAnim: "fade" },
+          { id: "large", name: "大图标", desc: "大尺寸 · 暖橙强调 · 回弹上浮", dot: "#f59e0b", icon: 25, font: 16, pad: 9, accent: "#f59e0b", barAnim: "bounce", hover: "lift", tipAnim: "slide" },
+          { id: "neon", name: "霓虹光晕", desc: "紫青霓虹 · 光晕悬停 · 缩放", dot: "#a855f7", icon: 20, font: 14, pad: 7, accent: "#a855f7", barAnim: "zoom", hover: "glow", tipAnim: "pop" },
+          { id: "minimal", name: "极简静默", desc: "无动画 · 石墨灰 · 安静克制", dot: "#64748b", icon: 18, font: 13, pad: 5, accent: "#64748b", barAnim: "none", hover: "none", tipAnim: "none" },
+          { id: "vivid", name: "活力青绿", desc: "青绿强调 · 上滑出现 · 放大悬停", dot: "#10b981", icon: 21, font: 14, pad: 7, accent: "#10b981", barAnim: "slide", hover: "scale", tipAnim: "slide" }
+        ];
+        var SWATCHES = ["", "#5b63f0", "#0ea5e9", "#10b981", "#f59e0b", "#ef4444", "#ec4899", "#a855f7", "#64748b"];
+
+        var state = {
+          theme: "dark", accent: "#a855f7", icon: 20, font: 14, pad: 7,
+          barAnim: "zoom", hover: "glow", tipAnim: "pop", tipPos: "above", auto: !mqReduce.matches
+        };
+        var activePreset = "neon";
+
+        var presetsEl = document.getElementById("pgPresets");
+        var swatchesEl = document.getElementById("pgSwatches");
+        var iconEl = document.getElementById("pgIcon"), fontEl = document.getElementById("pgFont"), padEl = document.getElementById("pgPad");
+        var iconOut = document.getElementById("pgIconOut"), fontOut = document.getElementById("pgFontOut"), padOut = document.getElementById("pgPadOut");
+        var autoEl = document.getElementById("pgAuto"), replayEl = document.getElementById("pgReplay");
+        var pinEl = document.getElementById("pgPin"), pinCopy = document.getElementById("pgPinCopy"), pinClose = document.getElementById("pgPinClose");
+        var pinTip = document.getElementById("pgPinTip"), pinBody = document.getElementById("pgPinBody"), pinCount = document.getElementById("pgPinCount");
+        var acts = Array.prototype.slice.call(bar.querySelectorAll(".pg-act"));
+        var selText = document.getElementById("pgSel") ? document.getElementById("pgSel").textContent : "";
+
+        /* build presets */
+        PRESETS.forEach(function (p) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "pg-preset";
+          b.dataset.preset = p.id;
+          b.setAttribute("aria-pressed", p.id === activePreset ? "true" : "false");
+          b.innerHTML = '<span class="dot" style="background:' + (p.accent || "linear-gradient(135deg,#6366f1,#a855f7)") + '"></span><span>' + p.name + '<small>' + p.desc + '</small></span>';
+          b.addEventListener("click", function () {
+            applyPreset(p);
+            afterChange();
+          });
+          presetsEl.appendChild(b);
+        });
+
+        /* build swatches */
+        var customLabel = document.createElement("label");
+        customLabel.className = "pg-custom";
+        customLabel.title = "自定义颜色";
+        customLabel.innerHTML = '<input type="color" id="pgColor" value="#a855f7" aria-label="自定义强调色" /><span>自定义</span>';
+        SWATCHES.forEach(function (c) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "pg-swatch" + (c ? "" : " default");
+          b.dataset.color = c;
+          if (c) b.style.background = c;
+          b.title = c ? c : "跟随主题默认";
+          b.setAttribute("aria-label", c ? "强调色 " + c : "跟随主题默认");
+          b.setAttribute("aria-pressed", (state.accent === c) ? "true" : "false");
+          b.addEventListener("click", function () {
+            state.accent = c;
+            activePreset = "";
+            syncAll();
+            afterChange();
+          });
+          swatchesEl.appendChild(b);
+        });
+        swatchesEl.appendChild(customLabel);
+        var colorEl = document.getElementById("pgColor");
+        colorEl.addEventListener("input", function () {
+          state.accent = colorEl.value;
+          activePreset = "";
+          syncAll();
+          afterChange();
+        });
+
+        function resolvedTheme() {
+          if (state.theme === "dark" || state.theme === "light") return state.theme;
+          return mqDark.matches ? "dark" : "light";
+        }
+        function resolvedAccent() {
+          if (state.accent) return state.accent;
+          return resolvedTheme() === "light" ? "#5b63f0" : "#8b93ff";
+        }
+
+        function applyPreset(p) {
+          state.icon = p.icon; state.font = p.font; state.pad = p.pad; state.accent = p.accent;
+          state.barAnim = p.barAnim; state.hover = p.hover; state.tipAnim = p.tipAnim;
+          activePreset = p.id;
+          syncAll();
+        }
+
+        function syncAll() {
+          var theme = resolvedTheme();
+          stage.dataset.theme = theme;
+          stage.dataset.barAnim = state.barAnim;
+          stage.dataset.hover = state.hover;
+          stage.dataset.tipAnim = state.tipAnim;
+          stage.dataset.tipPos = state.tipPos;
+          stage.style.setProperty("--icon-size", state.icon + "px");
+          stage.style.setProperty("--font-size", state.font + "px");
+          stage.style.setProperty("--bar-pad", state.pad + "px");
+          stage.style.setProperty("--accent-c", resolvedAccent());
+
+          iconEl.value = state.icon; fontEl.value = state.font; padEl.value = state.pad;
+          iconOut.textContent = state.icon + " px"; fontOut.textContent = state.font + " px"; padOut.textContent = state.pad + " px";
+
+          /* segment controls */
+          Array.prototype.forEach.call(panel.querySelectorAll(".pg-seg"), function (seg) {
+            var g = seg.dataset.group;
+            Array.prototype.forEach.call(seg.querySelectorAll("button"), function (btn) {
+              btn.setAttribute("aria-pressed", String(state[g] === btn.dataset.val));
+            });
+          });
+          /* presets */
+          Array.prototype.forEach.call(presetsEl.querySelectorAll(".pg-preset"), function (b) {
+            b.setAttribute("aria-pressed", String(b.dataset.preset === activePreset));
+          });
+          /* swatches */
+          Array.prototype.forEach.call(swatchesEl.querySelectorAll(".pg-swatch"), function (b) {
+            b.setAttribute("aria-pressed", String((b.dataset.color || "") === state.accent));
+          });
+          if (state.accent && /^#[0-9a-fA-F]{6}$/.test(state.accent)) colorEl.value = state.accent;
+          /* pin body follows the selected sample text */
+          pinBody.textContent = selText;
+          pinCount.textContent = Array.from(selText).length + " 字";
+        }
+
+        /* ---------- auto demo loop ---------- */
+        var demoToken = 0, interacting = false, inView = true;
+
+        function wait(ms) { return new Promise(function (res) { setTimeout(res, ms); }); }
+        function clearHot() {
+          acts.forEach(function (a) { a.classList.remove("hot"); });
+        }
+        function replayBar() {
+          bar.classList.remove("anim");
+          void bar.offsetWidth;
+          bar.classList.add("anim");
+        }
+        function stopDemo() {
+          demoToken++;
+          clearHot();
+        }
+        async function runDemo(loop) {
+          var token = ++demoToken;
+          clearHot();
+          if (interacting) return;
+          replayBar();
+          await wait(480);
+          if (token !== demoToken || interacting) return;
+          for (var i = 0; i < acts.length; i++) {
+            if (token !== demoToken || interacting) return;
+            clearHot();
+            acts[i].classList.add("hot");
+            await wait(820);
+          }
+          if (token !== demoToken || interacting) return;
+          clearHot();
+          await wait(220);
+          if (loop && state.auto && !interacting && inView && !document.hidden) runDemo(true);
+        }
+        function restartDemo() {
+          stopDemo();
+          if (interacting) return;
+          if (state.auto && inView && !document.hidden) runDemo(true);
+          else replayBar();
+        }
+        function setPausedHint(on) {
+          stateEl.classList.toggle("on", !!on);
+        }
+
+        /* interactions with the bar */
+        acts.forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var act = btn.dataset.act;
+            if (act === "copy") {
+              var tip = btn.querySelector(".pg-tip");
+              var old = tip.textContent;
+              btn.classList.add("done", "show");
+              tip.textContent = "已复制";
+              setTimeout(function () {
+                btn.classList.remove("done", "show");
+                tip.textContent = old;
+              }, 1000);
+            } else if (act === "pin") {
+              showPin();
+            } else {
+              btn.classList.add("show");
+              setTimeout(function () { btn.classList.remove("show"); }, 900);
+            }
+          });
+        });
+
+        function showPin() {
+          pinEl.hidden = false;
+          pinEl.style.animation = "none";
+          void pinEl.offsetWidth;
+          pinEl.style.animation = "";
+          pinCopy.classList.remove("done");
+          pinTip.textContent = "复制文字";
+        }
+        pinCopy.addEventListener("click", function () {
+          pinCopy.classList.add("done", "show");
+          pinTip.textContent = "已复制";
+          setTimeout(function () { pinCopy.classList.remove("done", "show"); pinTip.textContent = "复制文字"; }, 1800);
+        });
+        pinClose.addEventListener("click", function () { pinEl.hidden = true; });
+
+        /* hover pause / resume */
+        stage.addEventListener("pointerenter", function () {
+          interacting = true;
+          stopDemo();
+          setPausedHint(true);
+        });
+        stage.addEventListener("pointerleave", function () {
+          interacting = false;
+          setPausedHint(false);
+          restartDemo();
+        });
+        stage.addEventListener("focusin", function () { interacting = true; stopDemo(); setPausedHint(true); });
+        stage.addEventListener("focusout", function (e) {
+          if (!stage.contains(e.relatedTarget)) { interacting = false; setPausedHint(false); restartDemo(); }
+        });
+
+        /* controls */
+        panel.addEventListener("click", function (e) {
+          var btn = e.target.closest(".pg-seg button");
+          if (!btn) return;
+          var g = btn.parentElement.dataset.group;
+          state[g] = btn.dataset.val;
+          if (g === "barAnim" || g === "hover" || g === "tipAnim" || g === "tipPos") activePreset = "";
+          syncAll();
+          afterChange(g);
+        });
+        iconEl.addEventListener("input", function () { state.icon = +iconEl.value; activePreset = ""; syncAll(); afterChange("size"); });
+        fontEl.addEventListener("input", function () { state.font = +fontEl.value; activePreset = ""; syncAll(); afterChange("size"); });
+        padEl.addEventListener("input", function () { state.pad = +padEl.value; activePreset = ""; syncAll(); afterChange("size"); });
+        autoEl.addEventListener("change", function () { state.auto = autoEl.checked; setPausedHint(false); restartDemo(); });
+        replayEl.addEventListener("click", function () { restartDemo(); });
+        if (mqDark.addEventListener) mqDark.addEventListener("change", function () { syncAll(); });
+
+        function afterChange(kind) {
+          if (kind === "size" || kind === "tipAnim" || kind === "tipPos") {
+            if (!interacting && inView) { stopDemo(); replayBar(); }
+            return;
+          }
+          restartDemo();
+        }
+
+        /* only animate when visible */
+        if ("IntersectionObserver" in window) {
+          var io = new IntersectionObserver(function (entries) {
+            inView = entries[0].isIntersecting;
+            if (inView) restartDemo();
+            else stopDemo();
+          }, { threshold: 0.15 });
+          io.observe(stage);
+        }
+        document.addEventListener("visibilitychange", function () {
+          if (document.hidden) stopDemo();
+          else if (state.auto && !interacting && inView) restartDemo();
+        });
+
+        autoEl.checked = state.auto;
+        syncAll();
+        setTimeout(function () { if (inView) restartDemo(); }, 650);
+      }
+
+      /* =========================================================
+         Settings screenshot tabs
+         ========================================================= */
+      var tabsEl = document.getElementById("shotTabs");
+      if (tabsEl) {
+        var tabs = Array.prototype.slice.call(tabsEl.querySelectorAll(".tab"));
+        var panels = Array.prototype.slice.call(document.querySelectorAll(".shot-panel"));
+        tabs.forEach(function (tab) {
+          tab.addEventListener("click", function () {
+            var key = tab.dataset.shot;
+            tabs.forEach(function (t) {
+              t.setAttribute("aria-selected", String(t === tab));
+              t.tabIndex = t === tab ? 0 : -1;
+            });
+            panels.forEach(function (p) {
+              var on = p.dataset.panel === key;
+              p.hidden = !on;
+              p.classList.remove("fade-in");
+              if (on) { void p.offsetWidth; p.classList.add("fade-in"); }
+            });
+          });
+        });
+        tabsEl.addEventListener("keydown", function (e) {
+          var i = tabs.indexOf(document.activeElement);
+          if (i < 0) return;
+          if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+            e.preventDefault();
+            var n = (i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length;
+            tabs[n].focus();
+            tabs[n].click();
+          }
+        });
+      }
     })();
   </script>
 </body>

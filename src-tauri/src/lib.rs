@@ -591,14 +591,15 @@ pub fn run() {
 
             let shared = Arc::new(Shared::new(hwnd));
             let auto_check_update = cfg.auto_check_update;
-            let history_dir = history::resolve_dir(&cfg);
             let cfg_for_history = cfg.clone();
             app.manage(AppState {
                 config: Mutex::new(cfg),
                 shared: shared.clone(),
                 pins: Mutex::new(HashMap::new()),
                 pin_seq: AtomicU64::new(0),
-                history: Mutex::new(history::HistoryStore::new(history_dir)),
+                // Start with an unset dir so the first sync() loads the existing
+                // history.json instead of overwriting it with an empty list.
+                history: Mutex::new(history::HistoryStore::new(std::path::PathBuf::new())),
             });
             app.manage(update::UpdateState::default());
             let _ = history::sync(&handle, &cfg_for_history);
