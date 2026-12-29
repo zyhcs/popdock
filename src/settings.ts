@@ -21,6 +21,18 @@ const actionsEl = $<HTMLDivElement>("actions");
 const statusEl = $<HTMLSpanElement>("status");
 const saveBtn = $<HTMLButtonElement>("save");
 
+// Tabs: appearance / general / actions / history / update
+const TAB_IDS = ["appearance", "general", "actions", "history", "update"] as const;
+type TabId = (typeof TAB_IDS)[number];
+const TAB_STORAGE_KEY = "popdock.settings.tab";
+const tabsBar = $<HTMLElement>("tabs");
+const panelsEl = $<HTMLElement>("panels");
+const tabButtons = Array.from(tabsBar.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+const tabPanels = Array.from(panelsEl.querySelectorAll<HTMLElement>(".tab-panel"));
+const tabIndicator = $<HTMLElement>("tab-indicator");
+const updateDot = $<HTMLElement>("update-dot");
+let activeTab: TabId = "appearance";
+
 const autoUpdate = $<HTMLInputElement>("auto-update");
 const verEl = $<HTMLSpanElement>("ver");
 const checkBtn = $<HTMLButtonElement>("check-update");
@@ -56,6 +68,77 @@ function setStatus(text: string, kind: "" | "saved" | "dirty" = "") {
 function markDirty() {
   setStatus("有未保存的更改", "dirty");
 }
+
+// --- tabs ---------------------------------------------------------------
+
+function isTabId(value: string | null | undefined): value is TabId {
+  return !!value && (TAB_IDS as readonly string[]).includes(value);
+}
+
+function readSavedTab(): TabId | null {
+  try {
+    const saved = window.localStorage.getItem(TAB_STORAGE_KEY);
+    return isTabId(saved) ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+function moveTabIndicator() {
+  const btn = tabButtons.find((b) => b.dataset.tab === activeTab);
+  if (!btn) return;
+  tabIndicator.style.width = `${btn.offsetWidth}px`;
+  tabIndicator.style.transform = `translateX(${btn.offsetLeft}px)`;
+}
+
+function switchTab(id: TabId, opts: { focus?: boolean; persist?: boolean } = {}) {
+  activeTab = id;
+  for (const btn of tabButtons) {
+    const on = btn.dataset.tab === id;
+    btn.setAttribute("aria-selected", String(on));
+    btn.tabIndex = on ? 0 : -1;
+    if (on && opts.focus) btn.focus();
+  }
+  for (const panel of tabPanels) {
+    panel.hidden = panel.dataset.panel !== id;
+  }
+  panelsEl.scrollTop = 0;
+  moveTabIndicator();
+  if (opts.persist !== false) {
+    try {
+      window.localStorage.setItem(TAB_STORAGE_KEY, id);
+    } catch {
+      // storage unavailable: the tab just won't be remembered
+    }
+  }
+  // The appearance preview only animates while its tab is on screen.
+  if (id === "appearance") {
+    window.setTimeout(() => playPreview(), 80);
+  } else {
+    stopPreview();
+  }
+}
+
+tabsBar.addEventListener("click", (e) => {
+  const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[role="tab"]');
+  if (!btn) return;
+  const id = btn.dataset.tab;
+  if (isTabId(id)) switchTab(id);
+});
+
+tabsBar.addEventListener("keydown", (e) => {
+  const cur = TAB_IDS.indexOf(activeTab);
+  let next = -1;
+  if (e.key === "ArrowRight") next = (cur + 1) % TAB_IDS.length;
+  else if (e.key === "ArrowLeft") next = (cur - 1 + TAB_IDS.length) % TAB_IDS.length;
+  else if (e.key === "Home") next = 0;
+  else if (e.key === "End") next = TAB_IDS.length - 1;
+  if (next < 0) return;
+  e.preventDefault();
+  switchTab(TAB_IDS[next], { focus: true });
+});
+
+window.addEventListener("resize", moveTabIndicator);
 
 function renderTheme() {
   for (const btn of themeSeg.querySelectorAll<HTMLButtonElement>("button")) {
@@ -185,13 +268,13 @@ function updateDropTarget(clientY: number) {
 
 function autoScrollTick() {
   if (!drag) return;
-  const margin = 72;
-  const h = window.innerHeight;
-  if (drag.lastY < margin) {
-    window.scrollBy(0, -Math.ceil((margin - drag.lastY) / 4));
+  const margin = 64;
+  const rect = panelsEl.getBoundingClientRect();
+  if (drag.lastY < rect.top + margin) {
+    panelsEl.scrollTop -= Math.ceil((rect.top + margin - drag.lastY) / 4);
     updateDropTarget(drag.lastY);
-  } else if (drag.lastY > h - margin) {
-    window.scrollBy(0, Math.ceil((drag.lastY - (h - margin)) / 4));
+  } else if (drag.lastY > rect.bottom - margin) {
+    panelsEl.scrollTop += Math.ceil((drag.lastY - (rect.bottom - margin)) / 4);
     updateDropTarget(drag.lastY);
   }
   dragRaf = requestAnimationFrame(autoScrollTick);
@@ -516,6 +599,7 @@ function setUpdateButtons(opts: {
 function renderUpdateAvailable(info: UpdateInfo) {
   updateInfo = info;
   updatePhase = "available";
+  updateDot.hidden = false;
   downloadedPath = "";
   progressWrap.hidden = true;
   showUpdatePanel();
@@ -553,6 +637,7 @@ async function checkForUpdate(manual: boolean) {
       renderUpdateAvailable(info);
     } else {
       updatePhase = "uptodate";
+      updateDot.hidden = true;
       setUpdateStatus(`已是最新版本（v${info.current_version}）`, "ok");
       hideUpdatePanel();
     }
@@ -709,6 +794,8 @@ async function initUpdate() {
     updateInfo = cached;
     if (cached.has_update) {
       renderUpdateAvailable(cached);
+      // The tray hint says clicking opens the update; land on that tab.
+      switchTab("update", { persist: false });
     } else {
       updatePhase = "uptodate";
       setUpdateStatus(`已是最新版本（v${cached.current_version}）`, "ok");
@@ -1341,12 +1428,16 @@ async function init() {
   order = normalizeOrder(config);
   autoUpdate.checked = config.auto_check_update;
   previewAuto.checked = demoWanted;
+  switchTab(readSavedTab() ?? "appearance", { persist: false });
+  window.requestAnimationFrame(moveTabIndicator);
+  if (document.fonts?.ready) {
+    void document.fonts.ready.then(() => moveTabIndicator()).catch(() => {});
+  }
   buildPresets();
   buildSwatches();
   renderAll();
   setStatus("");
   void refreshHistoryInfo();
-  window.setTimeout(playPreview, 120);
   void invoke("debug_log", { msg: "settings page loaded" }).catch(() => {});
   void initUpdate();
 }

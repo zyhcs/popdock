@@ -20,343 +20,374 @@
         </div>
       </header>
 
-      <main>
-        <section class="card" id="appearance-card">
-          <h2>外观</h2>
-          <div class="row">
-            <div class="meta">
-              <div class="name">主题</div>
-              <div class="hint">动作栏的配色方案</div>
-            </div>
-            <div class="segmented" id="theme-seg" role="radiogroup" aria-label="主题">
-              <button type="button" data-value="auto">跟随系统</button>
-              <button type="button" data-value="dark">深色</button>
-              <button type="button" data-value="light">浅色</button>
-            </div>
-          </div>
-          <div class="row">
-            <div class="meta">
-              <div class="name">预设方案</div>
-              <div class="hint">一键套用推荐的尺寸、颜色与动画组合，套用后仍可逐项微调</div>
-            </div>
-            <div class="preview-tools">
-              <label class="preview-auto">
-                <span>自动演示</span>
-                <span class="switch">
-                  <input type="checkbox" id="preview-auto" checked />
-                  <span class="track"></span>
-                </span>
-              </label>
-              <button id="preview-play" class="ghost" type="button">重播预览动画</button>
-            </div>
-          </div>
-          <div class="preset-grid" id="preset-grid"></div>
-          <div class="preview-wrap">
-            <div class="preview" id="preview" data-anim="pop" data-hover="highlight" data-tip-anim="pop" data-tip-pos="above" data-theme="dark">
-              <div class="p-bar" id="p-bar">
-                <span class="p-act">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2.5 2.5 0 0 1 2.5-2.5H16"/></svg>
-                  <span class="p-tip">复制</span>
-                </span>
-                <span class="p-act p-txt">
-                  Aa
-                  <span class="p-tip">大小写</span>
-                </span>
-                <span class="p-sep"></span>
-                <span class="p-act">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4-4"/></svg>
-                  <span class="p-tip">搜索</span>
-                </span>
-                <span class="p-act">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
-                  <span class="p-tip">贴到屏幕</span>
-                </span>
+      <nav class="tabs" id="tabs" role="tablist" aria-label="设置分区">
+        <button type="button" class="tab" role="tab" id="tab-appearance" data-tab="appearance" aria-controls="panel-appearance" aria-selected="true" tabindex="0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="tab-ic" aria-hidden="true"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.83-.44-1.12-.29-.29-.44-.65-.44-1.13a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.55-2.5 5.55-5.55C21.99 6.01 17.46 2 12 2Z"/><circle cx="7.5" cy="11.5" r=".9"/><circle cx="10" cy="7.3" r=".9"/><circle cx="15" cy="7.3" r=".9"/></svg>
+          <span>外观</span>
+        </button>
+        <button type="button" class="tab" role="tab" id="tab-general" data-tab="general" aria-controls="panel-general" aria-selected="false" tabindex="-1">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="tab-ic" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/><path d="M1.5 14h5M9.5 8h5M17.5 16h5"/></svg>
+          <span>通用</span>
+        </button>
+        <button type="button" class="tab" role="tab" id="tab-actions" data-tab="actions" aria-controls="panel-actions" aria-selected="false" tabindex="-1">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="tab-ic" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></svg>
+          <span>动作栏</span>
+        </button>
+        <button type="button" class="tab" role="tab" id="tab-history" data-tab="history" aria-controls="panel-history" aria-selected="false" tabindex="-1">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="tab-ic" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>
+          <span>历史记录</span>
+        </button>
+        <button type="button" class="tab" role="tab" id="tab-update" data-tab="update" aria-controls="panel-update" aria-selected="false" tabindex="-1">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="tab-ic" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+          <span>更新</span>
+          <span class="tab-dot" id="update-dot" title="发现新版本" hidden></span>
+        </button>
+        <span class="tab-indicator" id="tab-indicator" aria-hidden="true"></span>
+      </nav>
+
+      <main class="panels" id="panels">
+        <div class="tab-panel" id="panel-appearance" data-panel="appearance" role="tabpanel" aria-labelledby="tab-appearance">
+          <section class="card" id="appearance-card">
+            <h2>外观</h2>
+            <div class="row">
+              <div class="meta">
+                <div class="name">主题</div>
+                <div class="hint">动作栏的配色方案</div>
+              </div>
+              <div class="segmented" id="theme-seg" role="radiogroup" aria-label="主题">
+                <button type="button" data-value="auto">跟随系统</button>
+                <button type="button" data-value="dark">深色</button>
+                <button type="button" data-value="light">浅色</button>
               </div>
             </div>
-            <div class="preview-hint">实时预览：按当前设置（含未保存的修改）自动循环演示出现动画、悬停反馈与提示气泡；把鼠标移到预览动作栏上可手动体验</div>
-          </div>
-          <div class="row">
-            <div class="meta">
-              <div class="name">图标大小</div>
-              <div class="hint">动作栏中图标与文字图标的尺寸（默认 19 px，可调 12–30）</div>
+            <div class="row">
+              <div class="meta">
+                <div class="name">预设方案</div>
+                <div class="hint">一键套用推荐的尺寸、颜色与动画组合，套用后仍可逐项微调</div>
+              </div>
+              <div class="preview-tools">
+                <label class="preview-auto">
+                  <span>自动演示</span>
+                  <span class="switch">
+                    <input type="checkbox" id="preview-auto" checked />
+                    <span class="track"></span>
+                  </span>
+                </label>
+                <button id="preview-play" class="ghost" type="button">重播预览动画</button>
+              </div>
             </div>
-            <div class="range-wrap">
-              <input type="range" id="icon-size" min="12" max="30" step="1" />
-              <span class="range-val" id="icon-size-val">19 px</span>
+            <div class="preset-grid" id="preset-grid"></div>
+            <div class="preview-wrap">
+              <div class="preview" id="preview" data-anim="pop" data-hover="highlight" data-tip-anim="pop" data-tip-pos="above" data-theme="dark">
+                <div class="p-bar" id="p-bar">
+                  <span class="p-act">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2.5 2.5 0 0 1 2.5-2.5H16"/></svg>
+                    <span class="p-tip">复制</span>
+                  </span>
+                  <span class="p-act p-txt">
+                    Aa
+                    <span class="p-tip">大小写</span>
+                  </span>
+                  <span class="p-sep"></span>
+                  <span class="p-act">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4-4"/></svg>
+                    <span class="p-tip">搜索</span>
+                  </span>
+                  <span class="p-act">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
+                    <span class="p-tip">贴到屏幕</span>
+                  </span>
+                </div>
+              </div>
+              <div class="preview-hint">实时预览：按当前设置（含未保存的修改）自动循环演示出现动画、悬停反馈与提示气泡；把鼠标移到预览动作栏上可手动体验</div>
             </div>
-          </div>
-          <div class="row">
-            <div class="meta">
-              <div class="name">字体大小</div>
-              <div class="hint">文字类图标（AA / aa / Aa）的字号（默认 13 px，可调 10–20）</div>
+            <div class="row">
+              <div class="meta">
+                <div class="name">图标大小</div>
+                <div class="hint">动作栏中图标与文字图标的尺寸（默认 19 px，可调 12–30）</div>
+              </div>
+              <div class="range-wrap">
+                <input type="range" id="icon-size" min="12" max="30" step="1" />
+                <span class="range-val" id="icon-size-val">19 px</span>
+              </div>
             </div>
-            <div class="range-wrap">
-              <input type="range" id="font-size" min="10" max="20" step="1" />
-              <span class="range-val" id="font-size-val">13 px</span>
+            <div class="row">
+              <div class="meta">
+                <div class="name">字体大小</div>
+                <div class="hint">文字类图标（AA / aa / Aa）的字号（默认 13 px，可调 10–20）</div>
+              </div>
+              <div class="range-wrap">
+                <input type="range" id="font-size" min="10" max="20" step="1" />
+                <span class="range-val" id="font-size-val">13 px</span>
+              </div>
             </div>
-          </div>
-          <div class="row">
-            <div class="meta">
-              <div class="name">图标与边框的边距</div>
-              <div class="hint">动作栏的内边距，数值越大越宽松（默认 6 px，可调 0–16）</div>
+            <div class="row">
+              <div class="meta">
+                <div class="name">图标与边框的边距</div>
+                <div class="hint">动作栏的内边距，数值越大越宽松（默认 6 px，可调 0–16）</div>
+              </div>
+              <div class="range-wrap">
+                <input type="range" id="bar-padding" min="0" max="16" step="1" />
+                <span class="range-val" id="bar-padding-val">6 px</span>
+              </div>
             </div>
-            <div class="range-wrap">
-              <input type="range" id="bar-padding" min="0" max="16" step="1" />
-              <span class="range-val" id="bar-padding-val">6 px</span>
+            <div class="row">
+              <div class="meta">
+                <div class="name">强调色</div>
+                <div class="hint">用于悬停光晕、选中反馈与焦点描边；「默认」跟随主题配色</div>
+              </div>
+              <div class="color-wrap">
+                <div class="swatches" id="swatches"></div>
+                <label class="color-pick" title="自定义颜色">
+                  <input type="color" id="accent-color" />
+                  <span id="accent-hex">默认</span>
+                </label>
+              </div>
             </div>
-          </div>
-          <div class="row">
-            <div class="meta">
-              <div class="name">强调色</div>
-              <div class="hint">用于悬停光晕、选中反馈与焦点描边；「默认」跟随主题配色</div>
+            <div class="row">
+              <div class="meta">
+                <div class="name">动作栏出现动画</div>
+                <div class="hint">划词松开后动作栏浮现的动效（默认「弹出」）</div>
+              </div>
+              <div class="segmented multi" id="bar-anim-seg" role="radiogroup" aria-label="动作栏出现动画">
+                <button type="button" data-value="pop">弹出</button>
+                <button type="button" data-value="fade">淡入</button>
+                <button type="button" data-value="slide">上滑</button>
+                <button type="button" data-value="zoom">缩放</button>
+                <button type="button" data-value="bounce">回弹</button>
+                <button type="button" data-value="none">无</button>
+              </div>
             </div>
-            <div class="color-wrap">
-              <div class="swatches" id="swatches"></div>
-              <label class="color-pick" title="自定义颜色">
-                <input type="color" id="accent-color" />
-                <span id="accent-hex">默认</span>
+            <div class="row">
+              <div class="meta">
+                <div class="name">悬停 / 选中动画</div>
+                <div class="hint">鼠标移到按钮上时的反馈效果（默认「高亮」）</div>
+              </div>
+              <div class="segmented multi" id="hover-anim-seg" role="radiogroup" aria-label="悬停动画">
+                <button type="button" data-value="highlight">高亮</button>
+                <button type="button" data-value="lift">上浮</button>
+                <button type="button" data-value="glow">光晕</button>
+                <button type="button" data-value="scale">放大</button>
+                <button type="button" data-value="none">无</button>
+              </div>
+            </div>
+            <div class="row">
+              <div class="meta">
+                <div class="name">气泡动画</div>
+                <div class="hint">悬停按钮时名称气泡的出场效果（默认「弹出」）</div>
+              </div>
+              <div class="segmented multi" id="tip-anim-seg" role="radiogroup" aria-label="气泡动画">
+                <button type="button" data-value="pop">弹出</button>
+                <button type="button" data-value="fade">淡入</button>
+                <button type="button" data-value="slide">滑动</button>
+                <button type="button" data-value="none">无</button>
+              </div>
+            </div>
+          </section>
+        </div>
+        <div class="tab-panel" id="panel-general" data-panel="general" role="tabpanel" aria-labelledby="tab-general" hidden>
+          <section class="card">
+            <h2>位置</h2>
+            <div class="row">
+              <div class="meta">
+                <div class="name">动作栏位置</div>
+                <div class="hint">相对鼠标松开处的位置；「自动」在屏幕底部空间不足时会翻到上方</div>
+              </div>
+              <div class="segmented" id="barpos-seg" role="radiogroup" aria-label="动作栏位置">
+                <button type="button" data-value="auto">自动</button>
+                <button type="button" data-value="below">下方</button>
+                <button type="button" data-value="above">上方</button>
+              </div>
+            </div>
+            <div class="row">
+              <div class="meta">
+                <div class="name">提示气泡位置</div>
+                <div class="hint">鼠标悬停在按钮上时，名称气泡显示在动作栏的上方还是下方</div>
+              </div>
+              <div class="segmented" id="tip-seg" role="radiogroup" aria-label="提示气泡位置">
+                <button type="button" data-value="above">动作栏上方</button>
+                <button type="button" data-value="below">动作栏下方</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <h2>触发方式</h2>
+            <div class="row">
+              <div class="meta">
+                <div class="name">划选文本后显示</div>
+                <div class="hint">按住鼠标拖选文字、松开后弹出动作栏</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="trig-drag" />
+                <span class="track"></span>
               </label>
             </div>
-          </div>
-          <div class="row">
-            <div class="meta">
-              <div class="name">动作栏出现动画</div>
-              <div class="hint">划词松开后动作栏浮现的动效（默认「弹出」）</div>
+            <div class="row">
+              <div class="meta">
+                <div class="name">双击选词后显示</div>
+                <div class="hint">双击选中一个词时同样弹出动作栏</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="trig-dbl" />
+                <span class="track"></span>
+              </label>
             </div>
-            <div class="segmented multi" id="bar-anim-seg" role="radiogroup" aria-label="动作栏出现动画">
-              <button type="button" data-value="pop">弹出</button>
-              <button type="button" data-value="fade">淡入</button>
-              <button type="button" data-value="slide">上滑</button>
-              <button type="button" data-value="zoom">缩放</button>
-              <button type="button" data-value="bounce">回弹</button>
-              <button type="button" data-value="none">无</button>
+            <div class="row">
+              <div class="meta">
+                <div class="name">触发延迟</div>
+                <div class="hint">松开鼠标后等待多久再读取选区，给应用一点时间完成选中</div>
+              </div>
+              <div class="range-wrap">
+                <input type="range" id="delay" min="0" max="300" step="10" />
+                <span class="range-val" id="delay-val">30 ms</span>
+              </div>
             </div>
-          </div>
-          <div class="row">
-            <div class="meta">
-              <div class="name">悬停 / 选中动画</div>
-              <div class="hint">鼠标移到按钮上时的反馈效果（默认「高亮」）</div>
+            <div class="row">
+              <div class="meta">
+                <div class="name">文本上限</div>
+                <div class="hint">搜索、翻译、朗读时最多处理的字符数</div>
+              </div>
+              <div class="range-wrap">
+                <input type="range" id="maxlen" min="500" max="10000" step="500" />
+                <span class="range-val" id="maxlen-val">4000</span>
+              </div>
             </div>
-            <div class="segmented multi" id="hover-anim-seg" role="radiogroup" aria-label="悬停动画">
-              <button type="button" data-value="highlight">高亮</button>
-              <button type="button" data-value="lift">上浮</button>
-              <button type="button" data-value="glow">光晕</button>
-              <button type="button" data-value="scale">放大</button>
-              <button type="button" data-value="none">无</button>
-            </div>
-          </div>
-          <div class="row">
-            <div class="meta">
-              <div class="name">气泡动画</div>
-              <div class="hint">悬停按钮时名称气泡的出场效果（默认「弹出」）</div>
-            </div>
-            <div class="segmented multi" id="tip-anim-seg" role="radiogroup" aria-label="气泡动画">
-              <button type="button" data-value="pop">弹出</button>
-              <button type="button" data-value="fade">淡入</button>
-              <button type="button" data-value="slide">滑动</button>
-              <button type="button" data-value="none">无</button>
-            </div>
-          </div>
-        </section>
+          </section>
 
-        <section class="card">
-          <h2>位置</h2>
-          <div class="row">
-            <div class="meta">
-              <div class="name">动作栏位置</div>
-              <div class="hint">相对鼠标松开处的位置；「自动」在屏幕底部空间不足时会翻到上方</div>
+          <section class="card">
+            <h2>服务</h2>
+            <div class="row">
+              <div class="meta">
+                <div class="name">搜索引擎</div>
+                <div class="hint">点击「搜索」动作时打开的搜索引擎</div>
+              </div>
+              <select id="search-engine">
+                <option value="bing">Bing</option>
+                <option value="google">Google</option>
+                <option value="baidu">百度</option>
+                <option value="duckduckgo">DuckDuckGo</option>
+              </select>
             </div>
-            <div class="segmented" id="barpos-seg" role="radiogroup" aria-label="动作栏位置">
-              <button type="button" data-value="auto">自动</button>
-              <button type="button" data-value="below">下方</button>
-              <button type="button" data-value="above">上方</button>
+            <div class="row">
+              <div class="meta">
+                <div class="name">翻译服务</div>
+                <div class="hint">点击「翻译」动作时打开的网页翻译</div>
+              </div>
+              <select id="translate-engine">
+                <option value="google">Google 翻译</option>
+                <option value="bing">Bing 翻译</option>
+              </select>
             </div>
-          </div>
-          <div class="row">
-            <div class="meta">
-              <div class="name">提示气泡位置</div>
-              <div class="hint">鼠标悬停在按钮上时，名称气泡显示在动作栏的上方还是下方</div>
+          </section>
+        </div>
+        <div class="tab-panel" id="panel-actions" data-panel="actions" role="tabpanel" aria-labelledby="tab-actions" hidden>
+          <section class="card">
+            <h2>动作栏</h2>
+            <p class="card-hint">拖动手柄（或 ↑ ↓）调整顺序，开关控制是否显示；分隔线会按动作分组自动插入。</p>
+            <div id="actions" class="actions"></div>
+          </section>
+        </div>
+        <div class="tab-panel" id="panel-history" data-panel="history" role="tabpanel" aria-labelledby="tab-history" hidden>
+          <section class="card" id="history-card">
+            <h2>历史记录</h2>
+            <div class="row">
+              <div class="meta">
+                <div class="name">记录操作历史</div>
+                <div class="hint">记录复制、剪切、粘贴、打开的链接、贴纸与文本编辑结果；在托盘右键菜单点击「历史记录…」查看</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="history-enabled" />
+                <span class="track"></span>
+              </label>
             </div>
-            <div class="segmented" id="tip-seg" role="radiogroup" aria-label="提示气泡位置">
-              <button type="button" data-value="above">动作栏上方</button>
-              <button type="button" data-value="below">动作栏下方</button>
+            <div class="row">
+              <div class="meta">
+                <div class="name">保留天数</div>
+                <div class="hint">超过天数的记录会被自动清理（默认 30 天）</div>
+              </div>
+              <div class="num-wrap">
+                <input type="number" id="history-days" min="1" max="3650" step="1" />
+                <span class="unit">天</span>
+              </div>
             </div>
-          </div>
-        </section>
-
-        <section class="card">
-          <h2>触发方式</h2>
-          <div class="row">
-            <div class="meta">
-              <div class="name">划选文本后显示</div>
-              <div class="hint">按住鼠标拖选文字、松开后弹出动作栏</div>
+            <div class="row">
+              <div class="meta">
+                <div class="name">最多保留条数</div>
+                <div class="hint">记录总数超过上限时，优先清理最早的记录（默认 1000 条）</div>
+              </div>
+              <div class="num-wrap">
+                <input type="number" id="history-max" min="10" max="100000" step="10" />
+                <span class="unit">条</span>
+              </div>
             </div>
-            <label class="switch">
-              <input type="checkbox" id="trig-drag" />
-              <span class="track"></span>
-            </label>
-          </div>
-          <div class="row">
-            <div class="meta">
-              <div class="name">双击选词后显示</div>
-              <div class="hint">双击选中一个词时同样弹出动作栏</div>
+            <div class="row stack">
+              <div class="meta">
+                <div class="name">存储目录</div>
+                <div class="hint" id="history-dir-hint">默认：安装目录下的 history 文件夹</div>
+              </div>
+              <div class="dir-wrap">
+                <input type="text" id="history-dir" placeholder="留空使用默认目录" spellcheck="false" autocomplete="off" />
+                <button id="history-browse" class="ghost" type="button">浏览…</button>
+                <button id="history-reset-dir" class="ghost" type="button">恢复默认</button>
+                <button id="history-open-dir" class="ghost" type="button">打开目录</button>
+              </div>
             </div>
-            <label class="switch">
-              <input type="checkbox" id="trig-dbl" />
-              <span class="track"></span>
-            </label>
-          </div>
-          <div class="row">
-            <div class="meta">
-              <div class="name">触发延迟</div>
-              <div class="hint">松开鼠标后等待多久再读取选区，给应用一点时间完成选中</div>
+            <div class="row">
+              <div class="meta">
+                <div class="name">清除规则</div>
+                <div class="hint">超出保留天数或最大条数的记录，会在记录新内容、启动应用或保存设置时自动清理；修改后点击底部「保存设置」立即生效。</div>
+              </div>
             </div>
-            <div class="range-wrap">
-              <input type="range" id="delay" min="0" max="300" step="10" />
-              <span class="range-val" id="delay-val">30 ms</span>
+            <div class="row">
+              <div class="meta">
+                <div class="name">管理记录 <span class="ver" id="history-count">0 条</span></div>
+                <div class="hint" id="history-status">历史记录只保存在本机，不会上传到网络</div>
+              </div>
+              <div class="update-actions">
+                <button id="history-view" class="ghost" type="button">打开历史面板</button>
+                <button id="history-clear" class="ghost danger" type="button">清空历史记录</button>
+              </div>
             </div>
-          </div>
-          <div class="row">
-            <div class="meta">
-              <div class="name">文本上限</div>
-              <div class="hint">搜索、翻译、朗读时最多处理的字符数</div>
+          </section>
+        </div>
+        <div class="tab-panel" id="panel-update" data-panel="update" role="tabpanel" aria-labelledby="tab-update" hidden>
+          <section class="card" id="update-card">
+            <h2>更新</h2>
+            <div class="row">
+              <div class="meta">
+                <div class="name">启动时自动检查更新</div>
+                <div class="hint">勾选后，每次启动 PopDock 都会在后台检查 GitHub 上的新版本；发现新版本时在设置页提示，可一键下载并安装</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="auto-update" />
+                <span class="track"></span>
+              </label>
             </div>
-            <div class="range-wrap">
-              <input type="range" id="maxlen" min="500" max="10000" step="500" />
-              <span class="range-val" id="maxlen-val">4000</span>
+            <div class="row">
+              <div class="meta">
+                <div class="name">当前版本 <span id="ver" class="ver">v0.5.0</span></div>
+                <div class="hint" id="update-status">尚未检查更新</div>
+              </div>
+              <div class="update-actions">
+                <button id="check-update" class="ghost" type="button">检查更新</button>
+              </div>
             </div>
-          </div>
-        </section>
-
-        <section class="card">
-          <h2>服务</h2>
-          <div class="row">
-            <div class="meta">
-              <div class="name">搜索引擎</div>
-              <div class="hint">点击「搜索」动作时打开的搜索引擎</div>
+            <div id="update-panel" class="update-panel" hidden>
+              <div id="progress-wrap" class="progress" hidden>
+                <div id="update-bar" class="progress-bar"></div>
+              </div>
+              <div class="update-msg" id="update-msg"></div>
+              <div class="update-btns">
+                <button id="download-update" class="primary small" type="button" hidden>立即下载</button>
+                <button id="install-update" class="primary small" type="button" hidden>立即安装并重启</button>
+                <button id="cancel-update" class="ghost" type="button" hidden>取消下载</button>
+                <button id="notes-update" class="ghost" type="button" hidden>查看更新说明</button>
+                <button id="site-update" class="ghost" type="button" hidden>前往官网下载</button>
+              </div>
             </div>
-            <select id="search-engine">
-              <option value="bing">Bing</option>
-              <option value="google">Google</option>
-              <option value="baidu">百度</option>
-              <option value="duckduckgo">DuckDuckGo</option>
-            </select>
-          </div>
-          <div class="row">
-            <div class="meta">
-              <div class="name">翻译服务</div>
-              <div class="hint">点击「翻译」动作时打开的网页翻译</div>
-            </div>
-            <select id="translate-engine">
-              <option value="google">Google 翻译</option>
-              <option value="bing">Bing 翻译</option>
-            </select>
-          </div>
-        </section>
-
-        <section class="card" id="update-card">
-          <h2>更新</h2>
-          <div class="row">
-            <div class="meta">
-              <div class="name">启动时自动检查更新</div>
-              <div class="hint">勾选后，每次启动 PopDock 都会在后台检查 GitHub 上的新版本；发现新版本时在设置页提示，可一键下载并安装</div>
-            </div>
-            <label class="switch">
-              <input type="checkbox" id="auto-update" />
-              <span class="track"></span>
-            </label>
-          </div>
-          <div class="row">
-            <div class="meta">
-              <div class="name">当前版本 <span id="ver" class="ver">v0.3.0</span></div>
-              <div class="hint" id="update-status">尚未检查更新</div>
-            </div>
-            <div class="update-actions">
-              <button id="check-update" class="ghost" type="button">检查更新</button>
-            </div>
-          </div>
-          <div id="update-panel" class="update-panel" hidden>
-            <div id="progress-wrap" class="progress" hidden>
-              <div id="update-bar" class="progress-bar"></div>
-            </div>
-            <div class="update-msg" id="update-msg"></div>
-            <div class="update-btns">
-              <button id="download-update" class="primary small" type="button" hidden>立即下载</button>
-              <button id="install-update" class="primary small" type="button" hidden>立即安装并重启</button>
-              <button id="cancel-update" class="ghost" type="button" hidden>取消下载</button>
-              <button id="notes-update" class="ghost" type="button" hidden>查看更新说明</button>
-              <button id="site-update" class="ghost" type="button" hidden>前往官网下载</button>
-            </div>
-          </div>
-        </section>
-
-        <section class="card" id="history-card">
-          <h2>历史记录</h2>
-          <div class="row">
-            <div class="meta">
-              <div class="name">记录操作历史</div>
-              <div class="hint">记录复制、剪切、粘贴、打开的链接、贴纸与文本编辑结果；在托盘右键菜单点击「历史记录…」查看</div>
-            </div>
-            <label class="switch">
-              <input type="checkbox" id="history-enabled" />
-              <span class="track"></span>
-            </label>
-          </div>
-          <div class="row">
-            <div class="meta">
-              <div class="name">保留天数</div>
-              <div class="hint">超过天数的记录会被自动清理（默认 30 天）</div>
-            </div>
-            <div class="num-wrap">
-              <input type="number" id="history-days" min="1" max="3650" step="1" />
-              <span class="unit">天</span>
-            </div>
-          </div>
-          <div class="row">
-            <div class="meta">
-              <div class="name">最多保留条数</div>
-              <div class="hint">记录总数超过上限时，优先清理最早的记录（默认 1000 条）</div>
-            </div>
-            <div class="num-wrap">
-              <input type="number" id="history-max" min="10" max="100000" step="10" />
-              <span class="unit">条</span>
-            </div>
-          </div>
-          <div class="row stack">
-            <div class="meta">
-              <div class="name">存储目录</div>
-              <div class="hint" id="history-dir-hint">默认：安装目录下的 history 文件夹</div>
-            </div>
-            <div class="dir-wrap">
-              <input type="text" id="history-dir" placeholder="留空使用默认目录" spellcheck="false" autocomplete="off" />
-              <button id="history-browse" class="ghost" type="button">浏览…</button>
-              <button id="history-reset-dir" class="ghost" type="button">恢复默认</button>
-              <button id="history-open-dir" class="ghost" type="button">打开目录</button>
-            </div>
-          </div>
-          <div class="row">
-            <div class="meta">
-              <div class="name">清除规则</div>
-              <div class="hint">超出保留天数或最大条数的记录，会在记录新内容、启动应用或保存设置时自动清理；修改后点击底部「保存设置」立即生效。</div>
-            </div>
-          </div>
-          <div class="row">
-            <div class="meta">
-              <div class="name">管理记录 <span class="ver" id="history-count">0 条</span></div>
-              <div class="hint" id="history-status">历史记录只保存在本机，不会上传到网络</div>
-            </div>
-            <div class="update-actions">
-              <button id="history-view" class="ghost" type="button">打开历史面板</button>
-              <button id="history-clear" class="ghost danger" type="button">清空历史记录</button>
-            </div>
-          </div>
-        </section>
-
-        <section class="card">
-          <h2>动作栏</h2>
-          <p class="card-hint">拖动手柄（或 ↑ ↓）调整顺序，开关控制是否显示；分隔线会按动作分组自动插入。</p>
-          <div id="actions" class="actions"></div>
-        </section>
+          </section>
+        </div>
       </main>
 
       <footer class="savebar">

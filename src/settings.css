@@ -40,11 +40,13 @@ html,
 body {
   margin: 0;
   padding: 0;
+  height: 100%;
   background: var(--bg);
   color: var(--fg);
 }
 
 body {
+  overflow: hidden;
   font-family: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", system-ui,
     -apple-system, sans-serif;
   font-size: 14px;
@@ -54,16 +56,20 @@ body {
 }
 
 .page {
-  max-width: 780px;
+  max-width: 820px;
+  height: 100vh;
   margin: 0 auto;
-  padding: 32px 28px 96px;
+  padding: 22px 28px 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .hero {
   display: flex;
+  flex: none;
   align-items: center;
-  gap: 16px;
-  margin-bottom: 24px;
+  gap: 15px;
+  margin-bottom: 12px;
 }
 
 .logo {
@@ -97,10 +103,162 @@ h1 {
   font-size: 13px;
 }
 
-main {
+/* ---- tabs ---- */
+.tabs {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  border-bottom: 1px solid var(--card-border);
+  margin-bottom: 16px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.tab {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--fg-dim);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 13px 11px;
+  border-radius: 9px 9px 0 0;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.tab svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  opacity: 0.78;
+  transition: opacity 0.15s ease, color 0.15s ease;
+}
+
+.tab:hover {
+  color: var(--fg);
+  background: var(--row-hover);
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.tab[aria-selected="true"] {
+  color: var(--fg);
+}
+
+.tab[aria-selected="true"] svg {
+  opacity: 1;
+  color: var(--accent);
+}
+
+.tab-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  margin-left: -1px;
+  border-radius: 50%;
+  background: #f43f5e;
+  box-shadow: 0 0 0 2px color-mix(in srgb, #f43f5e 28%, transparent);
+}
+
+.tab-dot[hidden] {
+  display: none;
+}
+
+.tab-indicator {
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent-soft);
+  pointer-events: none;
+  transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1),
+    width 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* scrollable panel area under the tabs */
+.panels {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 2px 2px 86px;
+  margin: 0 -2px;
+}
+
+.panels::-webkit-scrollbar {
+  width: 10px;
+}
+
+.panels::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.panels::-webkit-scrollbar-thumb {
+  background: var(--track);
+  border-radius: 8px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+
+.panels::-webkit-scrollbar-thumb:hover {
+  background: var(--fg-dim);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+
+.tab-panel {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.tab-panel[hidden] {
+  display: none;
+}
+
+.tab-panel:not([hidden]) {
+  animation: panel-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab-panel:not([hidden]) {
+    animation: none;
+  }
+
+  .tab-indicator {
+    transition: none;
+  }
 }
 
 .card {

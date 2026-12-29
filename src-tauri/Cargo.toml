@@ -1,6 +1,6 @@
 [package]
 name = "popdock"
-version = "0.5.0"
+version = "0.6.0"
 description = "PopClip-style selection action bar for Windows"
 authors = ["zyhcs"]
 edition = "2021"
