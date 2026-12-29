@@ -377,6 +377,8 @@ tipSeg.addEventListener("click", (e) => {
   if (!btn) return;
   config.tooltip_position = btn.dataset.value as TooltipPosition;
   renderPositions();
+  renderAppearance();
+  playPreview();
   markDirty();
 });
 
@@ -431,6 +433,9 @@ saveBtn.addEventListener("click", async () => {
     window.setTimeout(() => {
       if (statusEl.textContent === "已保存") setStatus("");
     }, 2500);
+    if (config.auto_check_update && updatePhase === "idle") {
+      void checkForUpdate(false);
+    }
   } catch (err) {
     console.error(err);
     setStatus(`保存失败：${String(err)}`, "dirty");
@@ -830,6 +835,7 @@ const previewEl = $<HTMLDivElement>("preview");
 const pBar = $<HTMLDivElement>("p-bar");
 const presetGrid = $<HTMLDivElement>("preset-grid");
 const previewPlay = $<HTMLButtonElement>("preview-play");
+const previewAuto = $<HTMLInputElement>("preview-auto");
 const iconInput = $<HTMLInputElement>("icon-size");
 const iconVal = $<HTMLSpanElement>("icon-size-val");
 const fontInput = $<HTMLInputElement>("font-size");
@@ -924,10 +930,64 @@ function buildSwatches() {
   }
 }
 
-function playPreview() {
+const pActs = () => Array.from(pBar.querySelectorAll<HTMLElement>(".p-act"));
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+let demoToken = 0;
+let demoWanted = !reduceMotion;
+let demoPaused = false;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+function clearDemoHover() {
+  for (const a of pActs()) a.classList.remove("demo-hover");
+}
+
+function replayBarAnim() {
   pBar.classList.remove("anim");
   void pBar.offsetWidth;
   pBar.classList.add("anim");
+}
+
+/** One demo cycle: bar appear animation, then hover each action in turn. */
+async function demoSequence(loop: boolean) {
+  const token = ++demoToken;
+  clearDemoHover();
+  while (token === demoToken) {
+    if (document.hidden || demoPaused) {
+      await sleep(200);
+      continue;
+    }
+    replayBarAnim();
+    await sleep(430);
+    if (token !== demoToken) return;
+    const acts = pActs();
+    for (const act of acts) {
+      if (token !== demoToken) return;
+      if (document.hidden || demoPaused) break;
+      clearDemoHover();
+      act.classList.add("demo-hover");
+      await sleep(920);
+    }
+    clearDemoHover();
+    if (!loop) return;
+    await sleep(620);
+  }
+}
+
+/** Restart the preview: loops when auto demo is on, otherwise plays once. */
+function playPreview() {
+  if (demoWanted) {
+    void demoSequence(true);
+  } else {
+    void demoSequence(false);
+  }
+}
+
+function stopPreview() {
+  demoToken++;
+  clearDemoHover();
 }
 
 function applyPreset(p: Preset) {
@@ -975,6 +1035,7 @@ function renderAppearance() {
   previewEl.dataset.anim = barAnim;
   previewEl.dataset.hover = hoverAnim;
   previewEl.dataset.tipAnim = tipAnim;
+  previewEl.dataset.tipPos = config.tooltip_position === "below" ? "below" : "above";
   previewEl.style.setProperty("--p-icon", `${icon}px`);
   previewEl.style.setProperty("--p-font", `${font}px`);
   previewEl.style.setProperty("--p-pad", `${pad}px`);
@@ -1035,6 +1096,7 @@ hoverAnimSeg.addEventListener("click", (e) => {
   if (!btn) return;
   config.hover_animation = btn.dataset.value || "highlight";
   renderAppearance();
+  playPreview();
   markDirty();
 });
 
@@ -1043,10 +1105,38 @@ tipAnimSeg.addEventListener("click", (e) => {
   if (!btn) return;
   config.tooltip_animation = btn.dataset.value || "pop";
   renderAppearance();
+  playPreview();
   markDirty();
 });
 
 previewPlay.addEventListener("click", playPreview);
+
+previewAuto.addEventListener("change", () => {
+  demoWanted = previewAuto.checked;
+  if (demoWanted) {
+    playPreview();
+  } else {
+    stopPreview();
+  }
+});
+
+previewEl.addEventListener("pointerenter", () => {
+  demoPaused = true;
+  stopPreview();
+});
+
+previewEl.addEventListener("pointerleave", () => {
+  demoPaused = false;
+  if (demoWanted) playPreview();
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    stopPreview();
+  } else if (demoWanted) {
+    playPreview();
+  }
+});
 
 window
   .matchMedia("(prefers-color-scheme: dark)")
@@ -1250,6 +1340,7 @@ async function init() {
   }
   order = normalizeOrder(config);
   autoUpdate.checked = config.auto_check_update;
+  previewAuto.checked = demoWanted;
   buildPresets();
   buildSwatches();
   renderAll();

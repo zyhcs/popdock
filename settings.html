@@ -39,19 +39,29 @@
               <div class="name">预设方案</div>
               <div class="hint">一键套用推荐的尺寸、颜色与动画组合，套用后仍可逐项微调</div>
             </div>
-            <div class="update-actions">
+            <div class="preview-tools">
+              <label class="preview-auto">
+                <span>自动演示</span>
+                <span class="switch">
+                  <input type="checkbox" id="preview-auto" checked />
+                  <span class="track"></span>
+                </span>
+              </label>
               <button id="preview-play" class="ghost" type="button">重播预览动画</button>
             </div>
           </div>
           <div class="preset-grid" id="preset-grid"></div>
           <div class="preview-wrap">
-            <div class="preview" id="preview" data-anim="pop" data-hover="highlight" data-tip-anim="pop" data-theme="dark">
+            <div class="preview" id="preview" data-anim="pop" data-hover="highlight" data-tip-anim="pop" data-tip-pos="above" data-theme="dark">
               <div class="p-bar" id="p-bar">
                 <span class="p-act">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2.5 2.5 0 0 1 2.5-2.5H16"/></svg>
                   <span class="p-tip">复制</span>
                 </span>
-                <span class="p-act p-txt">Aa</span>
+                <span class="p-act p-txt">
+                  Aa
+                  <span class="p-tip">大小写</span>
+                </span>
                 <span class="p-sep"></span>
                 <span class="p-act">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4-4"/></svg>
@@ -63,7 +73,7 @@
                 </span>
               </div>
             </div>
-            <div class="preview-hint">实时预览：把鼠标移到预览动作栏上查看悬停与气泡效果</div>
+            <div class="preview-hint">实时预览：按当前设置（含未保存的修改）自动循环演示出现动画、悬停反馈与提示气泡；把鼠标移到预览动作栏上可手动体验</div>
           </div>
           <div class="row">
             <div class="meta">
@@ -248,8 +258,8 @@
           <h2>更新</h2>
           <div class="row">
             <div class="meta">
-              <div class="name">自动检查更新</div>
-              <div class="hint">启动时在后台检查 GitHub 上的新版本</div>
+              <div class="name">启动时自动检查更新</div>
+              <div class="hint">勾选后，每次启动 PopDock 都会在后台检查 GitHub 上的新版本；发现新版本时在设置页提示，可一键下载并安装</div>
             </div>
             <label class="switch">
               <input type="checkbox" id="auto-update" />

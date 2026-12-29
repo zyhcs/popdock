@@ -657,6 +657,12 @@ pub fn run() {
                                 if let Some(w) = h.get_webview_window("settings") {
                                     let _ = w.emit("update-available", &info);
                                 }
+                                if let Some(tray) = h.tray_by_id("popdock") {
+                                    let _ = tray.set_tooltip(Some(format!(
+                                        "PopDock — 发现新版本 v{}，点击打开设置更新",
+                                        info.latest_version
+                                    )));
+                                }
                             }
                             let st = h.state::<update::UpdateState>();
                             *st.cached.lock().unwrap() = Some(info);

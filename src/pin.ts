@@ -5,10 +5,24 @@ import "./pin.css";
 const wrap = document.getElementById("wrap") as HTMLDivElement;
 const head = document.getElementById("head") as HTMLDivElement;
 const textEl = document.getElementById("text") as HTMLDivElement;
+const countEl = document.getElementById("count") as HTMLSpanElement;
 const copyBtn = document.getElementById("copy") as HTMLButtonElement;
 const closeBtn = document.getElementById("close") as HTMLButtonElement;
+const copyTip = document.getElementById("copy-tip") as HTMLSpanElement;
 
 const label = new URLSearchParams(location.search).get("label") ?? "";
+
+interface PinConfig {
+  theme: string;
+  accent_color: string;
+  bar_animation: string;
+  hover_animation: string;
+  tooltip_animation: string;
+}
+
+const BAR_ANIMS = ["pop", "fade", "slide", "zoom", "bounce", "none"];
+const HOVER_ANIMS = ["highlight", "lift", "glow", "scale", "none"];
+const TIP_ANIMS = ["pop", "fade", "slide", "none"];
 
 function dlog(msg: string) {
   try {
@@ -21,17 +35,39 @@ dlog(`pin page loaded: label=${label}`);
 let text = "";
 let copyTimer: number | undefined;
 
+function validHex(color: string): string {
+  const c = (color || "").trim();
+  return /^#[0-9a-fA-F]{6}$/.test(c) ? c.toLowerCase() : "";
+}
+
 function resolveTheme(mode: string): "dark" | "light" {
   if (mode === "dark" || mode === "light") return mode;
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
+function applyConfig(cfg: Partial<PinConfig>) {
+  const theme = resolveTheme(cfg.theme ?? "auto");
+  const root = document.documentElement;
+  root.dataset.theme = theme;
+  root.dataset.anim = BAR_ANIMS.includes(cfg.bar_animation ?? "")
+    ? (cfg.bar_animation as string)
+    : "pop";
+  root.dataset.hover = HOVER_ANIMS.includes(cfg.hover_animation ?? "")
+    ? (cfg.hover_animation as string)
+    : "highlight";
+  root.dataset.tipAnim = TIP_ANIMS.includes(cfg.tooltip_animation ?? "")
+    ? (cfg.tooltip_animation as string)
+    : "pop";
+  const accent = validHex(cfg.accent_color ?? "") || (theme === "dark" ? "#8b93ff" : "#5b63f0");
+  root.style.setProperty("--accent", accent);
+}
+
 async function applyThemeFromConfig() {
   try {
-    const cfg = await invoke<{ theme: string }>("get_config");
-    document.documentElement.dataset.theme = resolveTheme(cfg.theme);
+    const cfg = await invoke<PinConfig>("get_config");
+    applyConfig(cfg);
   } catch {
-    document.documentElement.dataset.theme = "dark";
+    applyConfig({});
   }
 }
 
@@ -51,6 +87,11 @@ function close() {
   void invoke("close_pin", { label }).catch(() => {});
 }
 
+function resetCopyState() {
+  copyBtn.classList.remove("done");
+  copyTip.textContent = "复制文字";
+}
+
 // Drag the card by its header.
 head.addEventListener("pointerdown", (e) => {
   if (e.button !== 0) return;
@@ -64,12 +105,9 @@ copyBtn.addEventListener("click", async () => {
   try {
     await invoke("copy_text", { text });
     copyBtn.classList.add("done");
-    copyBtn.title = "已复制";
+    copyTip.textContent = "已复制";
     window.clearTimeout(copyTimer);
-    copyTimer = window.setTimeout(() => {
-      copyBtn.classList.remove("done");
-      copyBtn.title = "复制文字";
-    }, 1400);
+    copyTimer = window.setTimeout(resetCopyState, 1500);
   } catch {
     // ignore
   }
@@ -91,6 +129,14 @@ window
     void applyThemeFromConfig();
   });
 
+function renderText() {
+  const empty = !text;
+  textEl.classList.toggle("empty", empty);
+  textEl.textContent = empty ? "（内容为空）" : text;
+  countEl.textContent = empty ? "0 字" : `${Array.from(text).length} 字`;
+  copyBtn.disabled = empty;
+}
+
 async function init() {
   await applyThemeFromConfig();
   try {
@@ -99,10 +145,7 @@ async function init() {
     dlog(`get_pin_text failed: ${String(err)}`);
     text = "";
   }
-  textEl.textContent = text;
-  if (!text) {
-    textEl.textContent = "（内容为空）";
-  }
+  renderText();
   resizeToContent();
 }
 

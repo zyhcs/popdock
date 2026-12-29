@@ -1,29 +1,37 @@
 :root {
   color-scheme: dark;
-  --pin-bg: rgba(26, 26, 34, 0.95);
-  --pin-border: rgba(255, 255, 255, 0.12);
-  --pin-shadow: 0 3px 9px rgba(0, 0, 0, 0.42), 0 1px 2px rgba(0, 0, 0, 0.3),
+  --pin-bg: rgba(24, 24, 32, 0.96);
+  --pin-border: rgba(255, 255, 255, 0.11);
+  --pin-shadow: 0 5px 14px rgba(0, 0, 0, 0.44), 0 1px 3px rgba(0, 0, 0, 0.34),
     inset 0 1px 0 rgba(255, 255, 255, 0.07);
   --fg: #f2f2f7;
-  --fg-dim: rgba(242, 242, 247, 0.55);
-  --hover: rgba(255, 255, 255, 0.12);
-  --divider: rgba(255, 255, 255, 0.1);
+  --fg-dim: rgba(242, 242, 247, 0.56);
+  --hover: rgba(255, 255, 255, 0.1);
+  --divider: rgba(255, 255, 255, 0.08);
   --accent: #8b93ff;
   --ok: #4ade80;
+  --tip-bg: rgba(32, 32, 42, 0.98);
+  --tip-fg: #f4f4f8;
+  --tip-border: rgba(255, 255, 255, 0.16);
+  --tip-shadow: 0 8px 18px rgba(0, 0, 0, 0.44), 0 2px 5px rgba(0, 0, 0, 0.32);
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
   --pin-bg: rgba(255, 255, 255, 0.97);
-  --pin-border: rgba(0, 0, 0, 0.1);
-  --pin-shadow: 0 3px 9px rgba(0, 0, 0, 0.16), 0 1px 2px rgba(0, 0, 0, 0.1),
+  --pin-border: rgba(15, 23, 42, 0.1);
+  --pin-shadow: 0 5px 14px rgba(15, 23, 42, 0.16), 0 1px 3px rgba(15, 23, 42, 0.1),
     inset 0 1px 0 rgba(255, 255, 255, 0.9);
   --fg: #1c1c1e;
-  --fg-dim: rgba(28, 28, 30, 0.55);
-  --hover: rgba(0, 0, 0, 0.07);
-  --divider: rgba(0, 0, 0, 0.09);
+  --fg-dim: rgba(28, 28, 30, 0.56);
+  --hover: rgba(0, 0, 0, 0.06);
+  --divider: rgba(0, 0, 0, 0.08);
   --accent: #5b63f0;
   --ok: #16a34a;
+  --tip-bg: rgba(255, 255, 255, 0.99);
+  --tip-fg: #1c1c1e;
+  --tip-border: rgba(15, 23, 42, 0.12);
+  --tip-shadow: 0 8px 18px rgba(15, 23, 42, 0.16), 0 2px 5px rgba(15, 23, 42, 0.08);
 }
 
 html,
@@ -37,33 +45,50 @@ body {
 }
 
 body {
-  font-family: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", system-ui,
-    -apple-system, sans-serif;
+  font-family: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "PingFang SC",
+    system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
-/* 10px transparent margin so the compact drop shadow is not clipped. */
+/* Transparent margin so the soft drop shadow is not clipped by the window. */
 #wrap {
   display: inline-block;
-  padding: 10px;
+  padding: 18px;
 }
 
 .card {
+  position: relative;
   width: 300px;
   box-sizing: border-box;
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--pin-bg);
   border: 1px solid var(--pin-border);
   box-shadow: var(--pin-shadow);
   color: var(--fg);
   overflow: hidden;
-  backdrop-filter: blur(22px) saturate(1.8);
-  -webkit-backdrop-filter: blur(22px) saturate(1.8);
-  animation: pin-in 150ms cubic-bezier(0.2, 0.9, 0.3, 1.15);
+  backdrop-filter: blur(24px) saturate(1.7);
+  -webkit-backdrop-filter: blur(24px) saturate(1.7);
+  animation: pin-pop 160ms cubic-bezier(0.2, 0.9, 0.3, 1.18);
 }
 
-@keyframes pin-in {
+/* Soft accent glow along the top edge. */
+.card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 72px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent) 11%, transparent),
+    transparent
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Entrance animations follow the configured bar animation. */
+@keyframes pin-pop {
   from {
     opacity: 0;
     transform: translateY(6px) scale(0.94);
@@ -74,12 +99,82 @@ body {
   }
 }
 
+@keyframes pin-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pin-slide {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pin-zoom {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes pin-bounce {
+  0% {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  78% {
+    transform: scale(0.98);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+html[data-anim="fade"] .card {
+  animation: pin-fade 160ms ease-out;
+}
+
+html[data-anim="slide"] .card {
+  animation: pin-slide 200ms cubic-bezier(0.2, 0.9, 0.3, 1.1);
+}
+
+html[data-anim="zoom"] .card {
+  animation: pin-zoom 170ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+html[data-anim="bounce"] .card {
+  animation: pin-bounce 320ms cubic-bezier(0.3, 0.9, 0.4, 1);
+}
+
+html[data-anim="none"] .card {
+  animation: none;
+}
+
 .head {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 36px;
-  padding: 0 6px 0 12px;
+  height: 48px;
+  padding: 0 8px 0 12px;
   cursor: grab;
   border-bottom: 1px solid var(--divider);
 }
@@ -91,38 +186,72 @@ body {
 .title {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: var(--fg-dim);
+  gap: 9px;
+  min-width: 0;
 }
 
-.title svg {
-  width: 14px;
-  height: 14px;
+.badge {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.badge svg {
+  width: 15px;
+  height: 15px;
+  display: block;
+}
+
+.title-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  line-height: 1.15;
+  min-width: 0;
+}
+
+.t-main {
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--fg);
+}
+
+.t-sub {
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--fg-dim);
+  white-space: nowrap;
 }
 
 .tools {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
 }
 
 .tool {
-  width: 26px;
-  height: 26px;
+  position: relative;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: 9px;
   background: transparent;
   color: var(--fg-dim);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background-color 0.12s, color 0.12s, transform 0.1s;
+  transition: background-color 0.14s, color 0.14s, transform 0.12s, box-shadow 0.14s;
 }
 
 .tool svg {
@@ -132,17 +261,21 @@ body {
   pointer-events: none;
 }
 
+.tool .ic-check {
+  display: none;
+}
+
+.tool.done .ic-copy {
+  display: none;
+}
+
+.tool.done .ic-check {
+  display: block;
+}
+
 .tool:hover {
   background: var(--hover);
   color: var(--fg);
-}
-
-.tool:active {
-  transform: scale(0.9);
-}
-
-.tool.done {
-  color: var(--ok);
 }
 
 .tool.close:hover {
@@ -150,42 +283,236 @@ body {
   color: #f87171;
 }
 
+.tool.done,
+.tool.done:hover {
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
+}
+
+/* Hover feedback variants (config: hover_animation). */
+html[data-hover="lift"] .tool:hover {
+  transform: translateY(-1px);
+}
+
+html[data-hover="glow"] .tool:hover {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 70%, transparent),
+    0 0 10px color-mix(in srgb, var(--accent) 48%, transparent);
+}
+
+html[data-hover="scale"] .tool:hover {
+  transform: scale(1.1);
+}
+
+html[data-hover="none"] .tool:hover {
+  background: transparent;
+}
+
+html[data-hover] .tool:active {
+  transform: scale(0.9);
+}
+
+html[data-hover="none"] .tool.close:hover {
+  background: transparent;
+  color: #f87171;
+}
+
+.tool:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.tool:disabled:hover {
+  background: transparent;
+  color: var(--fg-dim);
+  transform: none;
+  box-shadow: none;
+}
+
+/* ---- custom tooltip bubble ---- */
+.tool .tip {
+  --tx: -50%;
+  --ty: -4px;
+  --sc: 0.94;
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 10px);
+  transform: translateX(var(--tx)) translateY(var(--ty)) scale(var(--sc));
+  transform-origin: 50% 0;
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--tip-bg);
+  color: var(--tip-fg);
+  border: 1px solid var(--tip-border);
+  box-shadow: var(--tip-shadow);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  z-index: 30;
+  transition: opacity 0.1s ease, transform 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.25);
+}
+
+.tool .tip::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -5px;
+  width: 8px;
+  height: 8px;
+  background: var(--tip-bg);
+  border-left: 1px solid var(--tip-border);
+  border-top: 1px solid var(--tip-border);
+  border-top-left-radius: 2px;
+  transform: translateX(-50%) rotate(45deg);
+}
+
+/* The right-most button anchors its bubble to the right edge so it never clips. */
+.tool:last-child .tip {
+  --tx: 0%;
+  left: auto;
+  right: -2px;
+  transform-origin: 100% 0;
+}
+
+.tool:last-child .tip::after {
+  left: auto;
+  right: 10px;
+  transform: rotate(45deg);
+}
+
+.tool:hover .tip,
+.tool:focus-visible .tip {
+  --ty: 0px;
+  --sc: 1;
+  opacity: 1;
+  transition-delay: 0.14s;
+}
+
+.tool.done .tip {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--tip-border));
+}
+
+/* Tooltip animation variants (config: tooltip_animation). */
+html[data-tip-anim="fade"] .tool .tip {
+  --ty: 0px;
+  --sc: 1;
+  transition: opacity 0.16s ease;
+}
+
+html[data-tip-anim="slide"] .tool .tip {
+  --ty: -8px;
+  --sc: 1;
+  transition: opacity 0.14s ease, transform 0.18s ease;
+}
+
+html[data-tip-anim="slide"] .tool:hover .tip,
+html[data-tip-anim="slide"] .tool:focus-visible .tip {
+  --ty: 0px;
+}
+
+html[data-tip-anim="none"] .tool .tip {
+  --ty: 0px;
+  --sc: 1;
+  transition: none;
+}
+
+html[data-tip-anim="none"] .tool:hover .tip,
+html[data-tip-anim="none"] .tool:focus-visible .tip {
+  transition: none;
+  transition-delay: 0s;
+}
+
+/* ---- body ---- */
+.body {
+  position: relative;
+  z-index: 1;
+}
+
 .text {
-  padding: 12px 14px 14px;
-  max-height: 320px;
+  padding: 14px 16px 12px;
+  max-height: 300px;
   overflow-y: auto;
   font-size: 13.5px;
-  line-height: 1.62;
+  line-height: 1.68;
+  letter-spacing: 0.005em;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   word-break: break-word;
   user-select: text;
   -webkit-user-select: text;
   cursor: text;
+  color: var(--fg);
 }
 
-.text::selection {
-  background: rgba(139, 147, 255, 0.38);
+.text.empty {
+  color: var(--fg-dim);
+  font-style: italic;
 }
 
-::-webkit-scrollbar {
+.text::selection,
+.text *::selection {
+  background: color-mix(in srgb, var(--accent) 42%, transparent);
+}
+
+.text::-webkit-scrollbar {
   width: 8px;
 }
 
-::-webkit-scrollbar-thumb {
-  background: var(--divider);
+.text::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.text::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--fg) 18%, transparent);
   border-radius: 6px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: var(--fg-dim);
+.text::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--fg) 34%, transparent);
   background-clip: padding-box;
+}
+
+/* ---- footer ---- */
+.foot {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px 9px;
+  border-top: 1px solid var(--divider);
+  background: color-mix(in srgb, var(--fg) 3%, transparent);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: var(--fg-dim);
+}
+
+.foot-hint {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.foot-count {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .card {
     animation: none;
+  }
+
+  .tool,
+  .tool .tip {
+    transition: none;
   }
 }
