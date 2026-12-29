@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import "./settings.css";
 import { ACTIONS, getAction, type ActionDef } from "./actions";
 import { DEFAULT_CONFIG, type BarPosition, type Config, type SearchEngine, type ThemeMode, type TooltipPosition, type TranslateEngine } from "./types";
@@ -19,6 +20,20 @@ const translateSelect = $<HTMLSelectElement>("translate-engine");
 const actionsEl = $<HTMLDivElement>("actions");
 const statusEl = $<HTMLSpanElement>("status");
 const saveBtn = $<HTMLButtonElement>("save");
+
+const autoUpdate = $<HTMLInputElement>("auto-update");
+const verEl = $<HTMLSpanElement>("ver");
+const checkBtn = $<HTMLButtonElement>("check-update");
+const updateStatus = $<HTMLDivElement>("update-status");
+const updatePanel = $<HTMLDivElement>("update-panel");
+const progressWrap = $<HTMLDivElement>("progress-wrap");
+const updateBar = $<HTMLDivElement>("update-bar");
+const updateMsg = $<HTMLDivElement>("update-msg");
+const downloadBtn = $<HTMLButtonElement>("download-update");
+const installBtn = $<HTMLButtonElement>("install-update");
+const cancelBtn = $<HTMLButtonElement>("cancel-update");
+const notesBtn = $<HTMLButtonElement>("notes-update");
+const siteBtn = $<HTMLButtonElement>("site-update");
 
 let config: Config = structuredClone(DEFAULT_CONFIG);
 /** Display order of all actions (enabled + disabled). */
@@ -411,7 +426,282 @@ saveBtn.addEventListener("click", async () => {
   }
 });
 
+
+// --- updates --------------------------------------------------------------
+
+interface UpdateInfo {
+  current_version: string;
+  latest_version: string;
+  has_update: boolean;
+  notes: string;
+  html_url: string;
+  asset_name: string;
+  asset_url: string;
+  asset_size: number;
+}
+
+const SITE_URL = "https://zyhcs.github.io/popdock/";
+
+type UpdatePhase =
+  | "idle"
+  | "checking"
+  | "uptodate"
+  | "available"
+  | "downloading"
+  | "downloaded"
+  | "installing"
+  | "error";
+
+let updateInfo: UpdateInfo | null = null;
+let updatePhase: UpdatePhase = "idle";
+let downloadedPath = "";
+
+function fmtBytes(n: number): string {
+  if (n >= 1048576) return `${(n / 1048576).toFixed(2)} MB`;
+  if (n >= 1024) return `${Math.round(n / 1024)} KB`;
+  return `${n} B`;
+}
+
+function setUpdateStatus(text: string, kind: "" | "ok" | "err" = "") {
+  updateStatus.textContent = text;
+  updateStatus.className = "hint" + (kind ? " " + kind : "");
+}
+
+function setUpdateMsg(text: string, kind: "" | "ok" | "err" = "") {
+  updateMsg.textContent = text;
+  updateMsg.className = "update-msg" + (kind ? " " + kind : "");
+}
+
+function hideUpdatePanel() {
+  updatePanel.hidden = true;
+  progressWrap.hidden = true;
+}
+
+function showUpdatePanel() {
+  updatePanel.hidden = false;
+}
+
+function setUpdateButtons(opts: {
+  download?: boolean;
+  install?: boolean;
+  cancel?: boolean;
+  notes?: boolean;
+  site?: boolean;
+}) {
+  downloadBtn.hidden = !opts.download;
+  installBtn.hidden = !opts.install;
+  cancelBtn.hidden = !opts.cancel;
+  notesBtn.hidden = !opts.notes;
+  siteBtn.hidden = !opts.site;
+}
+
+function renderUpdateAvailable(info: UpdateInfo) {
+  updateInfo = info;
+  updatePhase = "available";
+  downloadedPath = "";
+  progressWrap.hidden = true;
+  showUpdatePanel();
+  if (info.asset_url) {
+    setUpdateStatus(`发现新版本 v${info.latest_version}`, "ok");
+    setUpdateMsg(
+      `新版本 v${info.latest_version} 已发布${info.asset_size ? `，安装包 ${fmtBytes(info.asset_size)}` : ""}。` +
+        `下载完成后可直接在应用内安装到当前目录，并自动重启。`,
+    );
+    downloadBtn.textContent = "立即下载";
+    setUpdateButtons({ download: true, notes: true, site: true });
+  } else {
+    setUpdateStatus(`发现新版本 v${info.latest_version}`, "ok");
+    setUpdateMsg("该版本没有可自动下载的安装包，请前往官网手动下载。", "err");
+    setUpdateButtons({ notes: true, site: true });
+  }
+}
+
+async function checkForUpdate(manual: boolean) {
+  if (
+    updatePhase === "checking" ||
+    updatePhase === "downloading" ||
+    updatePhase === "installing"
+  ) {
+    return;
+  }
+  updatePhase = "checking";
+  checkBtn.disabled = true;
+  setUpdateStatus(manual ? "正在检查更新…" : "正在后台检查更新…");
+  hideUpdatePanel();
+  try {
+    const info = await invoke<UpdateInfo>("check_update");
+    updateInfo = info;
+    if (info.has_update) {
+      renderUpdateAvailable(info);
+    } else {
+      updatePhase = "uptodate";
+      setUpdateStatus(`已是最新版本（v${info.current_version}）`, "ok");
+      hideUpdatePanel();
+    }
+  } catch (err) {
+    updatePhase = "error";
+    setUpdateStatus("检查更新失败", "err");
+    showUpdatePanel();
+    setUpdateMsg(`无法连接更新服务器：${String(err)}。请检查网络，或前往官网手动下载最新版本。`, "err");
+    setUpdateButtons({ site: true });
+  } finally {
+    checkBtn.disabled = false;
+  }
+}
+
+async function startDownload() {
+  const info = updateInfo;
+  if (!info || !info.asset_url) return;
+  updatePhase = "downloading";
+  downloadedPath = "";
+  showUpdatePanel();
+  progressWrap.hidden = false;
+  updateBar.classList.remove("indeterminate");
+  updateBar.style.width = "0%";
+  setUpdateMsg(`正在下载 v${info.latest_version}…`);
+  setUpdateStatus(`正在下载 v${info.latest_version}…`);
+  setUpdateButtons({ cancel: true });
+  try {
+    const path = await invoke<string>("download_update", {
+      url: info.asset_url,
+      fileName: info.asset_name,
+    });
+    downloadedPath = path;
+    updatePhase = "downloaded";
+    progressWrap.hidden = true;
+    setUpdateStatus(`新版本 v${info.latest_version} 已下载`, "ok");
+    setUpdateMsg(
+      "安装包已下载完成。点击「立即安装并重启」，将在原安装目录覆盖安装新版本并自动重启 PopDock。",
+      "ok",
+    );
+    setUpdateButtons({ install: true, site: true });
+  } catch (err) {
+    const msg = String(err);
+    progressWrap.hidden = true;
+    updateBar.classList.remove("indeterminate");
+    if (msg.includes("已取消")) {
+      updatePhase = "available";
+      setUpdateStatus(`已取消下载 v${info.latest_version}`);
+      setUpdateMsg("已取消下载。可以重新下载，或前往官网手动下载安装包。");
+      downloadBtn.textContent = "重新下载";
+      setUpdateButtons({ download: true, notes: true, site: true });
+    } else {
+      updatePhase = "error";
+      setUpdateStatus("下载失败", "err");
+      const detail = msg.startsWith("下载") ? msg : `下载失败：${msg}`;
+      setUpdateMsg(
+        `${detail}。可能是网络不稳定或无法访问 GitHub，请重试，或点击「前往官网下载」手动安装。`,
+        "err",
+      );
+      downloadBtn.textContent = "重试下载";
+      setUpdateButtons({ download: true, notes: true, site: true });
+    }
+  }
+}
+
+async function installUpdate() {
+  if (!downloadedPath) return;
+  updatePhase = "installing";
+  checkBtn.disabled = true;
+  setUpdateButtons({});
+  showUpdatePanel();
+  setUpdateStatus("正在安装更新…");
+  setUpdateMsg("正在启动安装程序，PopDock 会自动退出，安装完成后重新启动。");
+  try {
+    await invoke("install_update", { path: downloadedPath });
+  } catch (err) {
+    updatePhase = "error";
+    checkBtn.disabled = false;
+    setUpdateStatus("安装失败", "err");
+    setUpdateMsg(
+      `无法启动安装程序：${String(err)}。请前往官网下载安装包手动安装。`,
+      "err",
+    );
+    setUpdateButtons({ site: true });
+  }
+}
+
+function openSite() {
+  void invoke("open_url", { url: SITE_URL }).catch(() => {});
+}
+
+function openReleaseNotes() {
+  if (!updateInfo?.html_url) return;
+  void invoke("open_url", { url: updateInfo.html_url }).catch(() => {});
+}
+
+autoUpdate.addEventListener("change", () => {
+  config.auto_check_update = autoUpdate.checked;
+  markDirty();
+});
+
+checkBtn.addEventListener("click", () => {
+  void checkForUpdate(true);
+});
+
+downloadBtn.addEventListener("click", () => {
+  void startDownload();
+});
+
+installBtn.addEventListener("click", () => {
+  void installUpdate();
+});
+
+cancelBtn.addEventListener("click", () => {
+  void invoke("cancel_update").catch(() => {});
+});
+
+notesBtn.addEventListener("click", openReleaseNotes);
+siteBtn.addEventListener("click", openSite);
+
+void listen<{ downloaded: number; total: number }>("update-progress", (e) => {
+  if (updatePhase !== "downloading") return;
+  const { downloaded, total } = e.payload;
+  const pct = total > 0 ? Math.min(100, Math.round((downloaded / total) * 100)) : 0;
+  if (total > 0) {
+    updateBar.classList.remove("indeterminate");
+    updateBar.style.width = `${pct}%`;
+  } else {
+    updateBar.classList.add("indeterminate");
+  }
+  const detail =
+    total > 0
+      ? `${pct}% · ${fmtBytes(downloaded)} / ${fmtBytes(total)}`
+      : fmtBytes(downloaded);
+  const latest = updateInfo?.latest_version ?? "";
+  setUpdateMsg(`正在下载 v${latest} … ${detail}`);
+  setUpdateStatus(`正在下载更新 ${detail}`);
+});
+
+void listen<UpdateInfo>("update-available", (e) => {
+  if (updatePhase === "idle" || updatePhase === "uptodate") {
+    renderUpdateAvailable(e.payload);
+  }
+});
+
+async function initUpdate() {
+  try {
+    const v = await invoke<string>("get_app_version");
+    verEl.textContent = `v${v}`;
+  } catch {
+    // keep the static version label
+  }
+  const cached = await invoke<UpdateInfo | null>("get_update_status").catch(() => null);
+  if (cached) {
+    updateInfo = cached;
+    if (cached.has_update) {
+      renderUpdateAvailable(cached);
+    } else {
+      updatePhase = "uptodate";
+      setUpdateStatus(`已是最新版本（v${cached.current_version}）`, "ok");
+    }
+  } else if (config.auto_check_update) {
+    void checkForUpdate(false);
+  }
+}
+
 // --- init -----------------------------------------------------------------
+
 
 async function init() {
   try {
@@ -421,9 +711,11 @@ async function init() {
     config = structuredClone(DEFAULT_CONFIG);
   }
   order = normalizeOrder(config);
+  autoUpdate.checked = config.auto_check_update;
   renderAll();
   setStatus("");
   void invoke("debug_log", { msg: "settings page loaded" }).catch(() => {});
+  void initUpdate();
 }
 
 void init();

@@ -1,13 +1,15 @@
 mod config;
 mod hook;
 mod log;
+mod update;
 mod win;
 
 use config::Config;
 use hook::Shared;
 use serde::Serialize;
+use std::collections::HashMap;
 use std::os::windows::process::CommandExt;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
@@ -17,6 +19,9 @@ use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 pub struct AppState {
     pub config: Mutex<Config>,
     pub shared: Arc<Shared>,
+    /// Text shown by each pinned "sticky" window, keyed by window label.
+    pub pins: Mutex<HashMap<String, String>>,
+    pub pin_seq: AtomicU64,
 }
 
 #[derive(Clone, Serialize)]
@@ -70,7 +75,7 @@ fn position_bar(
     let cy = state.shared.cursor_y.load(Ordering::SeqCst);
     let work = win::work_area_for_point(cx, cy);
 
-    // The webview wrap has transparent margins: 18px left/right, 16px on the
+    // The webview wrap has transparent margins: 14px left/right, 16px on the
     // shadow side and 52px on the tooltip side (room for the hover bubble).
     // Keep in sync with #wrap padding in src/styles.css.
     let (bar_pos, tip_pos) = {
@@ -198,6 +203,157 @@ fn speak(text: String) -> Result<(), String> {
     Ok(())
 }
 
+/// Pin a piece of text on screen as a small always-on-top sticky card.
+#[tauri::command]
+async fn pin_text(app: AppHandle, state: State<'_, AppState>, text: String) -> Result<(), String> {
+    let text = text.trim_end().to_string();
+    if text.is_empty() {
+        return Err("没有可贴出的文字".into());
+    }
+    let id = state.pin_seq.fetch_add(1, Ordering::SeqCst) + 1;
+    let label = format!("pin-{id}");
+    state.pins.lock().unwrap().insert(label.clone(), text);
+
+    let url = tauri::WebviewUrl::App(format!("pin.html?label={label}").into());
+    let w = tauri::WebviewWindowBuilder::new(&app, &label, url)
+        .title("PopDock 贴纸")
+        .inner_size(320.0, 240.0)
+        .decorations(false)
+        .transparent(true)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .resizable(false)
+        .maximizable(false)
+        .minimizable(false)
+        .shadow(false)
+        .focused(true)
+        .on_page_load(|_wv, payload| {
+            log::log(format!(
+                "pin page load: {:?} {}",
+                payload.event(),
+                payload.url()
+            ));
+        })
+        .build()
+        .map_err(|e| {
+            state.pins.lock().unwrap().remove(&label);
+            format!("创建贴纸窗口失败：{e}")
+        })?;
+
+    // Place the card near the selection cursor, clamped to the work area.
+    let cx = state.shared.cursor_x.load(Ordering::SeqCst);
+    let cy = state.shared.cursor_y.load(Ordering::SeqCst);
+    let scale = w.scale_factor().unwrap_or(1.0);
+    let ww = (320.0 * scale).round() as i32;
+    let wh = (240.0 * scale).round() as i32;
+    let work = win::work_area_for_point(cx, cy);
+    let gap = (16.0 * scale).round() as i32;
+    let x = (cx + gap).clamp(work.left, (work.right - ww).max(work.left));
+    let y = (cy + gap).clamp(work.top, (work.bottom - wh).max(work.top));
+    let _ = w.set_position(tauri::PhysicalPosition::new(x, y));
+    log::log(format!("pin created {label} at ({x},{y})"));
+    Ok(())
+}
+
+#[tauri::command]
+fn get_pin_text(state: State<'_, AppState>, label: String) -> Result<String, String> {
+    state
+        .pins
+        .lock()
+        .unwrap()
+        .get(&label)
+        .cloned()
+        .ok_or_else(|| "贴纸内容不存在".to_string())
+}
+
+#[tauri::command]
+async fn close_pin(app: AppHandle, state: State<'_, AppState>, label: String) -> Result<(), String> {
+    if !label.starts_with("pin-") {
+        return Ok(());
+    }
+    state.pins.lock().unwrap().remove(&label);
+    if let Some(w) = app.get_webview_window(&label) {
+        let _ = w.close();
+    }
+    Ok(())
+}
+
+#[tauri::command]
+async fn resize_pin(
+    app: AppHandle,
+    label: String,
+    width: f64,
+    height: f64,
+) -> Result<(), String> {
+    let w = app
+        .get_webview_window(&label)
+        .ok_or_else(|| "pin window not found".to_string())?;
+    let scale = w.scale_factor().map_err(|e| e.to_string())?;
+    let pw = (width * scale).round().max(1.0) as u32;
+    let ph = (height * scale).round().max(1.0) as u32;
+    w.set_size(tauri::PhysicalSize::new(pw, ph))
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn start_pin_drag(app: AppHandle, label: String) -> Result<(), String> {
+    let w = app
+        .get_webview_window(&label)
+        .ok_or_else(|| "pin window not found".to_string())?;
+    w.start_dragging().map_err(|e| e.to_string())
+}
+
+// --- self update -----------------------------------------------------------
+
+#[tauri::command]
+async fn check_update(app: AppHandle) -> Result<update::UpdateInfo, String> {
+    let info = tauri::async_runtime::spawn_blocking(update::fetch_latest)
+        .await
+        .map_err(|e| e.to_string())??;
+    let st = app.state::<update::UpdateState>();
+    *st.cached.lock().unwrap() = Some(info.clone());
+    log::log(format!(
+        "update check: current={} latest={} has_update={}",
+        info.current_version, info.latest_version, info.has_update
+    ));
+    Ok(info)
+}
+
+#[tauri::command]
+fn get_update_status(state: State<'_, update::UpdateState>) -> Option<update::UpdateInfo> {
+    state.cached.lock().unwrap().clone()
+}
+
+#[tauri::command]
+async fn download_update(
+    app: AppHandle,
+    url: String,
+    file_name: String,
+) -> Result<String, String> {
+    let app2 = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let st = app2.state::<update::UpdateState>();
+        update::download(&app2, &st, &url, &file_name).map(|p| p.to_string_lossy().to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn cancel_update(state: State<'_, update::UpdateState>) {
+    state.cancel.store(true, Ordering::SeqCst);
+}
+
+#[tauri::command]
+fn install_update(app: AppHandle, path: String) -> Result<(), String> {
+    update::install(&app, &path)
+}
+
+#[tauri::command]
+fn get_app_version() -> String {
+    env!("CARGO_PKG_VERSION").to_string()
+}
+
 /// Open (or lazily create) the settings window.
 fn open_settings(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("settings") {
@@ -297,10 +453,14 @@ pub fn run() {
             ));
 
             let shared = Arc::new(Shared::new(hwnd));
+            let auto_check_update = cfg.auto_check_update;
             app.manage(AppState {
                 config: Mutex::new(cfg),
                 shared: shared.clone(),
+                pins: Mutex::new(HashMap::new()),
+                pin_seq: AtomicU64::new(0),
             });
+            app.manage(update::UpdateState::default());
 
             // Tray icon + menu
             let settings_item = MenuItem::with_id(app, "settings", "设置…", true, None::<&str>)?;
@@ -338,6 +498,31 @@ pub fn run() {
                 Err(e) => log::log(format!("tray icon build FAILED: {e}")),
             }
 
+            // Background update check shortly after launch (result is cached
+            // for the settings page and logged).
+            if auto_check_update {
+                let h = handle.clone();
+                let _ = std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_secs(2));
+                    match update::fetch_latest() {
+                        Ok(info) => {
+                            log::log(format!(
+                                "auto update check: current={} latest={} has_update={}",
+                                info.current_version, info.latest_version, info.has_update
+                            ));
+                            if info.has_update {
+                                if let Some(w) = h.get_webview_window("settings") {
+                                    let _ = w.emit("update-available", &info);
+                                }
+                            }
+                            let st = h.state::<update::UpdateState>();
+                            *st.cached.lock().unwrap() = Some(info);
+                        }
+                        Err(e) => log::log(format!("auto update check failed: {e}")),
+                    }
+                });
+            }
+
             // Some window managers reset extended styles after the window is
             // first shown; verify a moment later.
             let check_shared = shared.clone();
@@ -359,12 +544,17 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            let label = window.label();
             if let WindowEvent::CloseRequested { api, .. } = event {
                 // Closing the settings window hides it; the app lives in the tray.
-                if window.label() == "settings" {
+                if label == "settings" {
                     api.prevent_close();
                     let _ = window.hide();
                 }
+            }
+            if label.starts_with("pin-") && matches!(event, WindowEvent::Destroyed) {
+                let st = window.state::<AppState>();
+                st.pins.lock().unwrap().remove(label);
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -378,7 +568,18 @@ pub fn run() {
             paste_text,
             open_url,
             speak,
-            show_settings
+            show_settings,
+            pin_text,
+            get_pin_text,
+            close_pin,
+            resize_pin,
+            start_pin_drag,
+            check_update,
+            get_update_status,
+            download_update,
+            cancel_update,
+            install_update,
+            get_app_version
         ])
         .run(tauri::generate_context!())
         .expect("error while running PopDock");

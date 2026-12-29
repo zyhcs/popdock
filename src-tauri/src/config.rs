@@ -21,7 +21,15 @@ pub struct Config {
     pub bar_position: String,
     /// "above" | "below" — hover tooltip placement relative to the bar.
     pub tooltip_position: String,
+    /// Check GitHub Releases for a newer version shortly after launch.
+    pub auto_check_update: bool,
+    /// Config schema revision used for one-time migrations. Field-level
+    /// default (0) so configs from older versions trigger `migrate`.
+    #[serde(default)]
+    pub config_rev: u32,
 }
+
+pub const CONFIG_REV: u32 = 2;
 
 impl Default for Config {
     fn default() -> Self {
@@ -30,8 +38,8 @@ impl Default for Config {
             search_engine: "bing".into(),
             translate_engine: "google".into(),
             enabled_actions: [
-                "copy", "cut", "paste", "search", "translate", "openurl", "speak", "upper",
-                "lower", "title", "trim", "count",
+                "copy", "cut", "paste", "pin", "search", "translate", "openurl", "speak",
+                "upper", "lower", "title", "trim", "count",
             ]
             .into_iter()
             .map(String::from)
@@ -42,6 +50,8 @@ impl Default for Config {
             max_text_length: 4000,
             bar_position: "auto".into(),
             tooltip_position: "above".into(),
+            auto_check_update: true,
+            config_rev: CONFIG_REV,
         }
     }
 }
@@ -51,13 +61,30 @@ fn config_path(app: &AppHandle) -> Option<PathBuf> {
 }
 
 pub fn load(app: &AppHandle) -> Config {
-    let Some(path) = config_path(app) else {
-        return Config::default();
-    };
-    std::fs::read_to_string(path)
-        .ok()
-        .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default()
+    let mut cfg = config_path(app)
+        .and_then(|path| std::fs::read_to_string(path).ok())
+        .and_then(|s| serde_json::from_str::<Config>(&s).ok())
+        .unwrap_or_default();
+    migrate(&mut cfg);
+    cfg
+}
+
+/// One-time upgrades for config files written by older versions.
+fn migrate(cfg: &mut Config) {
+    if cfg.config_rev < 2 {
+        // v0.3.0 added the "pin" action; enable it for existing installs at
+        // its default position right after "paste".
+        if !cfg.enabled_actions.iter().any(|a| a == "pin") {
+            let pos = cfg
+                .enabled_actions
+                .iter()
+                .position(|a| a == "paste")
+                .map(|i| i + 1)
+                .unwrap_or(cfg.enabled_actions.len());
+            cfg.enabled_actions.insert(pos, "pin".into());
+        }
+        cfg.config_rev = 2;
+    }
 }
 
 pub fn save(app: &AppHandle, cfg: &Config) -> Result<(), String> {

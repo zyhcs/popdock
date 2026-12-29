@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>PopDock — Windows 上的 PopClip 替代品</title>
-  <meta name="description" content="PopDock 是一款 Windows 划词增强工具：选中任意文字，即刻唤出高颜值动作栏，支持复制、搜索、翻译、朗读、改大小写、字数统计等，完全可自定义。" />
+  <meta name="description" content="PopDock 是一款 Windows 划词增强工具：选中任意文字，即刻唤出高颜值动作栏，支持复制、贴到屏幕、搜索、翻译、朗读、改大小写、字数统计等，并可应用内自动更新。" />
   <link rel="icon" type="image/png" href="assets/logo.png" />
   <style>
     :root {
@@ -141,7 +141,7 @@
           GitHub 仓库
         </a>
       </div>
-      <p class="note">最新版本：v0.2.0 · 支持 Windows 10/11 · 安装包约 1.3 MB</p>
+      <p class="note">最新版本：v0.3.0 · 支持 Windows 10/11 · 安装包约 1.4 MB</p>
     </div>
   </header>
 
@@ -165,6 +165,16 @@
             <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v4"/></svg></div>
             <h3>朗读与文本处理</h3>
             <p>系统语音朗读、大小写转换、整理空白、字数统计，随叫随到。</p>
+          </div>
+          <div class="feature">
+            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></div>
+            <h3>贴到屏幕</h3>
+            <p>把选中的文字钉成置顶小贴纸，可拖动、复制、一键关闭，跨窗口随时查看。</p>
+          </div>
+          <div class="feature">
+            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-9 9m9-9a9 9 0 0 0-9-9m9 9H3m9 9a9 9 0 0 1-9-9m9 9c1.66 0 3-4.03 3-9s-1.34-9-3-9m0 18c-1.66 0-3-4.03-3-9s1.34-9 3-9"/></svg></div>
+            <h3>应用内更新</h3>
+            <p>自动检查 GitHub 新版本，应用内下载并一键覆盖安装到原目录，失败时可跳转官网下载。</p>
           </div>
           <div class="feature">
             <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></div>
@@ -195,6 +205,10 @@
             <figcaption>划选文本后弹出的动作栏，悬停按钮显示自绘气泡。</figcaption>
           </figure>
           <figure class="shot">
+            <img src="assets/screenshot-pin.png" alt="贴到屏幕：置顶便签卡片" loading="lazy" />
+            <figcaption>「贴到屏幕」把选中的文字钉成一张置顶便签，可拖动、复制或一键关闭。</figcaption>
+          </figure>
+          <figure class="shot">
             <img src="assets/screenshot-reorder.png" alt="拖拽排序动作" loading="lazy" />
             <figcaption>设置页拖拽「字数统计」到「整理文本」之前，显示插入线与跟随浮标。</figcaption>
           </figure>
@@ -214,10 +228,10 @@
           <div class="dl-card">
             <div class="row">
               <div>
-                <div class="file">PopDock_0.2.0_x64-setup.exe</div>
-                <div class="meta">Windows 10/11 · NSIS 安装包 · 约 1.3 MB · 推荐</div>
+                <div class="file">PopDock_0.3.0_x64-setup.exe</div>
+                <div class="meta">Windows 10/11 · NSIS 安装包 · 约 1.4 MB · 推荐</div>
               </div>
-              <a id="setup-link" class="btn primary" href="https://github.com/zyhcs/popdock/releases/latest/download/PopDock_0.2.0_x64-setup.exe">
+              <a id="setup-link" class="btn primary" href="https://github.com/zyhcs/popdock/releases/download/v0.3.0/PopDock_0.3.0_x64-setup.exe">
                 下载安装包
               </a>
             </div>
@@ -237,7 +251,7 @@
 
   <script>
     (function() {
-      const latest = 'https://github.com/zyhcs/popdock/releases/latest/download/PopDock_0.2.0_x64-setup.exe';
+      const latest = 'https://github.com/zyhcs/popdock/releases/download/v0.3.0/PopDock_0.3.0_x64-setup.exe';
       document.getElementById('download-link').href = latest;
       document.getElementById('setup-link').href = latest;
     })();

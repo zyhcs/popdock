@@ -2,7 +2,7 @@
   color-scheme: dark;
   --bar-bg: rgba(24, 24, 30, 0.84);
   --bar-border: rgba(255, 255, 255, 0.11);
-  --bar-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), 0 3px 10px rgba(0, 0, 0, 0.3),
+  --bar-shadow: 0 3px 10px rgba(0, 0, 0, 0.36), 0 1px 3px rgba(0, 0, 0, 0.3),
     inset 0 1px 0 rgba(255, 255, 255, 0.09);
   --fg: #f2f2f7;
   --fg-dim: rgba(242, 242, 247, 0.62);
@@ -21,7 +21,7 @@
   color-scheme: light;
   --bar-bg: rgba(255, 255, 255, 0.88);
   --bar-border: rgba(0, 0, 0, 0.09);
-  --bar-shadow: 0 14px 36px rgba(0, 0, 0, 0.18), 0 3px 10px rgba(0, 0, 0, 0.1),
+  --bar-shadow: 0 3px 10px rgba(0, 0, 0, 0.14), 0 1px 3px rgba(0, 0, 0, 0.1),
     inset 0 1px 0 rgba(255, 255, 255, 0.9);
   --fg: #1c1c1e;
   --fg-dim: rgba(28, 28, 30, 0.6);
@@ -53,16 +53,18 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-/* Transparent margins around the bar: 18px left/right, 16px for the drop
-   shadow, and 52px on the tooltip side (above by default, below when
-   `data-tip="below"`). Keep in sync with `position_bar` in lib.rs. */
+/* Transparent margins around the bar: 14px left/right and 16px for the
+   compact drop shadow, plus 52px on the tooltip side (above by default,
+   below when `data-tip="below"`). The shadow must stay inside these margins:
+   the window is a fixed rectangle, so any overflow gets clipped and shows
+   up as an ugly rectangular haze. Keep in sync with `position_bar` in lib.rs. */
 #wrap {
   display: inline-block;
-  padding: 52px 18px 16px;
+  padding: 52px 14px 16px;
 }
 
 html[data-tip="below"] #wrap {
-  padding: 16px 18px 52px;
+  padding: 16px 14px 52px;
 }
 
 .bar {

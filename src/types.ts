@@ -19,6 +19,10 @@ export interface Config {
   max_text_length: number;
   bar_position: BarPosition;
   tooltip_position: TooltipPosition;
+  /** Check GitHub Releases for a newer version shortly after launch. */
+  auto_check_update: boolean;
+  /** Config schema revision used for one-time migrations. */
+  config_rev: number;
 }
 
 export const DEFAULT_CONFIG: Config = {
@@ -29,6 +33,7 @@ export const DEFAULT_CONFIG: Config = {
     "copy",
     "cut",
     "paste",
+    "pin",
     "search",
     "translate",
     "openurl",
@@ -45,4 +50,6 @@ export const DEFAULT_CONFIG: Config = {
   max_text_length: 4000,
   bar_position: "auto",
   tooltip_position: "above",
+  auto_check_update: true,
+  config_rev: 2,
 };

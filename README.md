@@ -2,7 +2,9 @@
 
 **选中文字，即刻唤出动作栏。** —— Windows 上的 PopClip 替代品，更快、更好看、更能扩展。
 
-PopDock 常驻系统托盘。在任意应用里划选或双击选中一段文字，鼠标旁立刻弹出一条毛玻璃质感的悬浮动作栏：复制、剪切、粘贴、搜索、翻译、朗读、大小写转换、整理文本、字数统计……全部一步完成，且**不抢焦点**。
+PopDock 常驻系统托盘。在任意应用里划选或双击选中一段文字，鼠标旁立刻弹出一条毛玻璃质感的悬浮动作栏：复制、剪切、粘贴、**贴到屏幕**、搜索、翻译、朗读、大小写转换、整理文本、字数统计……全部一步完成，且**不抢焦点**。
+
+> 官网与下载：[zyhcs.github.io/popdock](https://zyhcs.github.io/popdock/) · [GitHub Releases](https://github.com/zyhcs/popdock/releases)
 
 ## 为什么是 PopDock
 
@@ -17,11 +19,12 @@ PopDock 常驻系统托盘。在任意应用里划选或双击选中一段文字
 
 - **划选 / 双击选词触发**：拖选文字松开，或双击选中一个词，动作栏出现在光标附近（空间不足时自动翻到上方，并贴合显示器工作区）。
 - **不抢焦点**：悬浮窗使用 `WS_EX_NOACTIVATE` + `SWP_NOACTIVATE`，弹出和点击都不会夺走当前应用的焦点，选区保持高亮，剪切/粘贴/替换动作可直接作用于原应用。
-- **内置 12 个动作**：
-  - 剪贴板组：`复制` `剪切` `粘贴`
+- **内置 13 个动作**：
+  - 剪贴板组：`复制` `剪切` `粘贴` `贴到屏幕`（把选中的文字钉成一张置顶小贴纸，可拖动、复制、一键关闭，跨窗口随时查看）
   - 网页组：`搜索`（Bing / Google / 百度 / DuckDuckGo）`翻译`（Google 翻译 / Bing 翻译）`打开链接`（仅当选区是网址时出现）
   - 工具组：`朗读`（Windows 系统语音）`全部大写` `全部小写` `首字母大写` `整理文本` `字数统计`
 - **可配置**：托盘右键「设置…」可调整主题、**动作栏位置（自动 / 光标下方 / 光标上方）**、**悬停提示气泡位置（动作栏上方 / 下方）**、触发方式、触发延迟、文本上限、搜索引擎、翻译服务，以及动作的启用与**拖拽排序**（按住行首手柄上下拖动，也可用 ↑ ↓ 微调）。配置保存在 `%APPDATA%\com.zyhcs.popdock\config.json`。
+- **应用内更新**：设置页「更新」可手动检查或自动检查 GitHub 上的新版本；支持应用内下载安装包（实时进度、可取消），下载完成后一键静默安装到当前安装目录并自动重启；网络超时或下载失败时提供「前往官网下载」入口。
 - **托盘常驻**：关闭设置窗口不退出；托盘菜单可退出。
 
 ## 技术方案
@@ -31,8 +34,9 @@ PopDock 常驻系统托盘。在任意应用里划选或双击选中一段文字
 - 后端（`src-tauri/`）：纯 Rust。
   - `win.rs`：手写极简 Win32 FFI（`user32` / `kernel32`，不依赖完整的 `windows` crate，编译快、体积小）——低级鼠标钩子、无焦点窗口、显示器工作区、`keybd_event` 组合键模拟。
   - `hook.rs`：`WH_MOUSE_LL` 全局鼠标钩子线程 + 选区判定工作线程（拖选位移阈值、双击时间窗、点击栏外自动收起）。
-  - `lib.rs`：Tauri 命令与托盘。
-- 前端（`src/`）：两个页面——动作栏 `index.html` 与设置页 `settings.html`，Vite 打包。
+  - `lib.rs`：Tauri 命令、贴纸窗口与托盘。
+  - `update.rs`：检查更新（GitHub Releases API）、带进度与超时的安装包下载、调用 NSIS 安装器静默覆盖安装并重启。
+- 前端（`src/`）：三个页面——动作栏 `index.html`、设置页 `settings.html` 与屏幕贴纸 `pin.html`，Vite 打包。
 - 为什么不是 Electron：Electron 单进程常驻内存通常在 150MB 以上，启动与交互延迟明显；Tauri 使用系统自带的 WebView2，Rust 侧几乎零开销，同时保留 CSS 能做出的最好看的 UI。
 
 ### 选区文本是怎么拿到的
@@ -49,18 +53,22 @@ PopDock 常驻系统托盘。在任意应用里划选或双击选中一段文字
 popdock/
 ├─ index.html            # 悬浮动作栏页面
 ├─ settings.html         # 设置页面
+├─ pin.html              # 屏幕贴纸（便签）页面
 ├─ src/
 │  ├─ main.ts            # 动作栏逻辑：渲染动作、执行、定位、显示信息
 │  ├─ actions.ts         # 内置动作定义（图标、可见条件、执行逻辑）
-│  ├─ settings.ts        # 设置页逻辑
+│  ├─ settings.ts        # 设置页逻辑（含检查更新 UI）
+│  ├─ pin.ts             # 贴纸逻辑：拖动、复制、关闭、自适应高度
 │  ├─ styles.css         # 动作栏样式（毛玻璃、动效、主题变量）
 │  ├─ settings.css       # 设置页样式
+│  ├─ pin.css            # 贴纸样式
 │  └─ types.ts           # 配置类型与默认值
 ├─ src-tauri/
 │  ├─ src/lib.rs         # Tauri 命令、托盘、应用入口
 │  ├─ src/hook.rs        # 鼠标钩子与选区判定
 │  ├─ src/win.rs         # Win32 FFI 与选区捕获
-│  ├─ src/config.rs      # 配置读写
+│  ├─ src/config.rs      # 配置读写与版本迁移
+│  ├─ src/update.rs      # 检查更新、下载安装包、静默安装
 │  ├─ tauri.conf.json    # 窗口与打包配置
 │  └─ capabilities/      # Tauri 权限
 └─ scripts/gen_icons.py  # 图标生成脚本
@@ -73,7 +81,7 @@ popdock/
 ```bash
 npm install
 npm run tauri dev      # 开发运行（托盘出现图标即可使用）
-npm run tauri build    # 打包安装包（NSIS / MSI）与便携 exe
+npm run tauri build    # 打包 NSIS 安装包（bundle/nsis/PopDock_<版本>_x64-setup.exe）与便携 exe
 ```
 
 产物位于 `src-tauri/target/release/`：`popdock.exe` 及 `bundle/` 下的安装包。
@@ -91,13 +99,17 @@ npm run tauri build    # 打包安装包（NSIS / MSI）与便携 exe
 - 仅备份/恢复剪贴板中的**文本**；若原剪贴板是图片或文件，捕获选区后剪贴板会变为选中的文字。
 - 「朗读」依赖 Windows 自带的 `System.Speech`（SAPI）与已安装的语音包。
 - 暂无开机自启开关（可手动把 `popdock.exe` 快捷方式放进「启动」文件夹）。
+- 自动更新从 GitHub Releases 下载安装包，需要能访问 GitHub；下载超时（连接 15 秒 / 读取 20 秒）或失败时，界面会给出「前往官网下载」按钮。
 
 ## 路线图
 
 - [ ] 插件系统：JSON 清单 + JS 脚本定义自定义动作，支持脚本商店
 - [ ] 更多内置动作：AI 润色 / 摘要、OCR、打开为二维码、日期解析、单位换算
 - [ ] 划词即译（悬浮翻译气泡，不跳网页）
-- [ ] 开机自启、快捷键触发、动作栏位置偏好
+- [ ] 开机自启、快捷键触发
+- [x] 动作栏位置 / 提示气泡位置偏好、动作拖拽排序
+- [x] 贴到屏幕（置顶便签）
+- [x] 应用内检查更新、下载并覆盖安装
 - [ ] 富剪贴板完整备份（图片 / HTML / 文件）
 - [ ] macOS 版本（辅助功能 API + 原生悬浮面板）
 
