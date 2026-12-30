@@ -8,6 +8,23 @@ PopDock 常驻系统托盘。在任意应用里划选或双击选中一段文字
 
 ![PopDock 动作栏实拍](./docs/assets/screenshot-bar.png)
 
+## 场景演示
+
+官网用 6 段真实操作录屏展示最常用的场景，滚动到演示区会自动静音播放。点击下方封面即可查看对应视频：
+
+<table>
+  <tr>
+    <td align="center" width="33%"><a href="./docs/assets/demos/copy.mp4"><img src="./docs/assets/demos/copy.jpg" alt="选中复制并粘贴到笔记" width="300"></a><br><b>选中复制</b>：划选 → 复制 → 粘贴到笔记</td>
+    <td align="center" width="33%"><a href="./docs/assets/demos/cut.mp4"><img src="./docs/assets/demos/cut.jpg" alt="剪切待办并粘贴到随手记" width="300"></a><br><b>剪切整理</b>：剪下一行 → 粘贴到随手记</td>
+    <td align="center" width="33%"><a href="./docs/assets/demos/search.mp4"><img src="./docs/assets/demos/search.jpg" alt="选中术语直接搜索" width="300"></a><br><b>选中搜索</b>：选中术语 → 浏览器打开搜索结果</td>
+  </tr>
+  <tr>
+    <td align="center" width="33%"><a href="./docs/assets/demos/link.mp4"><img src="./docs/assets/demos/link.jpg" alt="选中网址打开链接" width="300"></a><br><b>打开链接</b>：选中网址 → 默认浏览器直接打开</td>
+    <td align="center" width="33%"><a href="./docs/assets/demos/translate.mp4"><img src="./docs/assets/demos/translate.jpg" alt="选中英文句子翻译" width="300"></a><br><b>文本翻译</b>：选中英文句子 → 浏览器给出译文</td>
+    <td align="center" width="33%"><a href="./docs/assets/demos/pin.mp4"><img src="./docs/assets/demos/pin.jpg" alt="贴到屏幕的贴纸" width="300"></a><br><b>贴到屏幕</b>：点图钉贴上屏幕 → 复制 / 收起</td>
+  </tr>
+</table>
+
 ## 设计取向
 
 | 方面 | PopDock 的做法 |
@@ -127,7 +144,7 @@ npm run tauri build    # 打包 NSIS 安装包（bundle/nsis/PopDock_<版本>_x6
 - [x] 外观自定义：图标/字号/边距、强调色、出现/悬停/气泡动画与预设方案
 - [x] 贴纸新外观（主题 / 强调色 / 气泡）与设置页内完整动画自动演示预览
 - [x] 设置页页签化：外观 / 通用 / 动作栏 / 历史记录 / 更新
-- [x] 官网重设计：真实录屏动态演示与可交互外观预览
+- [x] 官网重设计：可交互外观预览与 6 段真实操作录屏（复制 / 剪切 / 搜索 / 打开链接 / 翻译 / 贴纸）
 - [ ] 富剪贴板完整备份（图片 / HTML / 文件）
 - [ ] macOS 版本（辅助功能 API + 原生悬浮面板）
 

@@ -162,6 +162,47 @@
       border: 1px solid var(--border); background: rgba(255, 255, 255, 0.03); font-size: 12.5px; color: var(--muted);
     }
     .demo-steps b { color: #c4b5fd; font-weight: 700; font-size: 11px; }
+    .demo-frame-inner video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #eef1fb; }
+
+    /* ---------- scene demos ---------- */
+    .scene-tabs {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: fit-content; max-width: 100%;
+      margin: 0 auto 30px; padding: 6px; border-radius: 16px; border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.03);
+    }
+    .scene-tab {
+      display: inline-flex; align-items: center; gap: 8px; border: 0; background: transparent;
+      color: var(--muted); font-size: 13.5px; font-weight: 600; padding: 9px 14px; border-radius: 11px;
+      cursor: pointer; transition: color 0.15s, background 0.15s, box-shadow 0.15s;
+    }
+    .scene-tab svg { width: 16px; height: 16px; flex: none; }
+    .scene-tab:hover { color: var(--text); background: rgba(255, 255, 255, 0.05); }
+    .scene-tab[aria-selected="true"] {
+      color: #fff; background: linear-gradient(135deg, rgba(129, 140, 248, 0.38), rgba(168, 85, 247, 0.34));
+      box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.48);
+    }
+    .scene-grid { display: grid; grid-template-columns: minmax(0, 1.86fr) minmax(0, 1fr); gap: 30px; align-items: center; max-width: 1120px; margin: 0 auto; }
+    .scene-stage {
+      position: relative; border-radius: 24px; padding: 10px; border: 1px solid var(--border);
+      background: linear-gradient(160deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.02));
+      box-shadow: 0 34px 80px rgba(0, 0, 0, 0.46);
+    }
+    .scene-stage-inner { position: relative; border-radius: 15px; overflow: hidden; background: #eef1fb; }
+    .scene-stage video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #eef1fb; }
+    .scene-stage video.swap { animation: sceneIn 0.32s ease; }
+    @keyframes sceneIn { from { opacity: 0.35; } to { opacity: 1; } }
+    .scene-info { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+    .scene-count { font-size: 12px; letter-spacing: 0.14em; color: #a5b4fc; font-weight: 700; }
+    .scene-info h3 { margin: 0; font-size: 23px; font-weight: 730; letter-spacing: -0.02em; line-height: 1.32; }
+    .scene-info p { margin: 0; color: var(--muted); font-size: 14.5px; line-height: 1.8; }
+    .scene-steps { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 9px; }
+    .scene-steps li { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: #d6d6e6; line-height: 1.5; }
+    .scene-steps b {
+      width: 25px; height: 25px; flex: none; border-radius: 8px; display: grid; place-items: center;
+      font-size: 11px; font-weight: 700; color: #ddd6fe; background: rgba(139, 92, 246, 0.2);
+      border: 1px solid rgba(167, 139, 250, 0.32);
+    }
+    .scene-note { margin: 22px auto 0; text-align: center; color: var(--dim); font-size: 12.5px; }
     @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.82); } }
 
     /* ---------- stats ---------- */
@@ -496,6 +537,8 @@
       .hero-lead { max-width: 640px; }
       .dl-grid { grid-template-columns: 1fr; gap: 28px; }
       .steps { grid-template-columns: 1fr; }
+      .scene-grid { grid-template-columns: 1fr; gap: 22px; }
+      .scene-info { padding: 0 4px; }
       .section { padding: 76px 0; }
     }
     @media (max-width: 760px) {
@@ -515,6 +558,8 @@
       .pg-stage { padding: 62px 18px 150px; }
       .pg-doc p { font-size: 16.5px; }
       .pg-presets { grid-template-columns: 1fr; }
+      .scene-tab { padding: 8px 11px; font-size: 12.5px; }
+      .scene-info h3 { font-size: 20px; }
       .hero-cta .btn { flex: 1 1 auto; }
       .nav-in { height: 58px; gap: 10px; }
       .hero h1 { letter-spacing: -0.03em; }
@@ -539,6 +584,7 @@
         <span>PopDock</span>
       </a>
       <nav class="nav-links" aria-label="页面导航">
+        <a href="#scenes">场景演示</a>
         <a href="#features">功能</a>
         <a href="#playground">实时演示</a>
         <a href="#showcase">界面</a>
@@ -585,17 +631,19 @@
 
           <div class="hero-visual">
             <div class="demo-frame">
-              <span class="frame-tag"><span class="rec"></span>真实应用录屏</span>
+              <span class="frame-tag"><span class="rec"></span>真实操作录屏 · 复制粘贴</span>
               <div class="demo-frame-inner">
-                <img src="assets/demo-flow.webp" width="960" height="503" alt="PopDock 实际使用演示：划选一段文字后动作栏浮现，悬停不同动作显示提示气泡，点击「贴到屏幕」生成一张置顶贴纸，再点击复制按钮完成复制。" />
+                <video id="heroVideo" autoplay muted loop playsinline preload="metadata" poster="assets/demos/copy.jpg" width="1280" height="720" aria-label="PopDock 实际使用录屏：在文档里划选一句话，动作栏在鼠标旁浮现，点击复制后回到笔记粘贴。">
+                  <source src="assets/demos/copy.mp4" type="video/mp4" />
+                </video>
               </div>
             </div>
             <div class="demo-steps" aria-label="演示步骤">
               <span><b>01</b>划选文字</span>
               <span><b>02</b>动作栏浮现</span>
               <span><b>03</b>悬停气泡</span>
-              <span><b>04</b>贴到屏幕</span>
-              <span><b>05</b>一键复制</span>
+              <span><b>04</b>点击复制</span>
+              <span><b>05</b>粘贴到笔记</span>
             </div>
           </div>
         </div>
@@ -609,6 +657,46 @@
         <div class="stat"><b>6</b><span>套外观预设，尺寸 / 颜色 / 动画逐项可调</span></div>
         <div class="stat"><b>5</b><span>个设置页签：外观 / 通用 / 动作栏 / 历史记录 / 更新</span></div>
         <div class="stat"><b>~1.4 MB</b><span>安装包体积，基于 Rust + Tauri v2</span></div>
+      </div>
+    </section>
+
+    <!-- ============ SCENES ============ -->
+    <section class="section" id="scenes">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <span class="eyebrow">场景演示</span>
+          <h2>看一遍，就知道用起来有多顺手</h2>
+          <p class="lead">下面每一段都是 PopDock 在真实窗口里的操作录屏：选中文字，动作栏随即出现在鼠标旁，日常的小事一步完成。</p>
+        </div>
+
+        <div class="scene-tabs reveal" role="tablist" id="sceneTabs" aria-label="功能场景">
+          <button type="button" class="scene-tab" role="tab" data-scene="copy" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2.5 2.5 0 0 1 2.5-2.5H16"/></svg><span>复制粘贴</span></button>
+          <button type="button" class="scene-tab" role="tab" data-scene="cut" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg><span>剪切整理</span></button>
+          <button type="button" class="scene-tab" role="tab" data-scene="search" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4-4"/></svg><span>选中搜索</span></button>
+          <button type="button" class="scene-tab" role="tab" data-scene="link" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span>打开链接</span></button>
+          <button type="button" class="scene-tab" role="tab" data-scene="translate" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h8M8 3v2M5.5 9c1.4 3 3.6 5 6.5 6M11 6c-.5 3-2.4 6-6 8"/><path d="M13 20l4-9 4 9M14.5 17h5"/></svg><span>文本翻译</span></button>
+          <button type="button" class="scene-tab" role="tab" data-scene="pin" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg><span>贴到屏幕</span></button>
+        </div>
+
+        <div class="scene-grid reveal">
+          <div class="scene-stage">
+            <span class="frame-tag"><span class="rec"></span>真实操作录屏</span>
+            <div class="scene-stage-inner">
+              <video id="sceneVideo" src="assets/demos/copy.mp4" autoplay muted loop playsinline preload="metadata" poster="assets/demos/copy.jpg" width="1280" height="720" aria-label="真实操作录屏：划选一句话，动作栏在鼠标旁浮现，点击复制后粘贴到笔记"></video>
+            </div>
+          </div>
+          <div class="scene-info">
+            <span class="scene-count" id="sceneCount">场景 01 / 06</span>
+            <h3 id="sceneTitle">选中复制，再粘贴到笔记</h3>
+            <p id="sceneDesc">在文档里划选一句话，动作栏立刻出现在鼠标旁。点一下「复制」，回到笔记里粘贴，中间不需要切换窗口或按快捷键。</p>
+            <ol class="scene-steps" id="sceneSteps">
+              <li><b>01</b>划选一句话，动作栏在光标旁浮现</li>
+              <li><b>02</b>轻点「复制」，提示气泡确认完成</li>
+              <li><b>03</b>回到笔记直接粘贴，整句原样落位</li>
+            </ol>
+          </div>
+        </div>
+        <p class="scene-note reveal">以上视频均来自 PopDock 实际运行画面，文件为静音循环播放，进入视野时自动播放。</p>
       </div>
     </section>
 
@@ -1358,6 +1446,160 @@
             tabs[n].click();
           }
         });
+      }
+
+      /* =========================================================
+         Hero video + scene demo player
+         ========================================================= */
+      var mqReduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+      var heroVideo = document.getElementById("heroVideo");
+      if (heroVideo) {
+        var heroPlay = function () {
+          if (mqReduceMotion.matches || document.hidden) return;
+          var p = heroVideo.play();
+          if (p && p.catch) p.catch(function () {});
+        };
+        if (mqReduceMotion.matches) { heroVideo.removeAttribute("autoplay"); heroVideo.pause(); }
+        else if ("IntersectionObserver" in window) {
+          var hvObs = new IntersectionObserver(function (entries) {
+            if (entries[0].isIntersecting) heroPlay(); else heroVideo.pause();
+          }, { threshold: 0.15 });
+          hvObs.observe(heroVideo);
+        }
+        document.addEventListener("visibilitychange", function () {
+          if (document.hidden) heroVideo.pause(); else heroPlay();
+        });
+      }
+
+      var sceneTabsEl = document.getElementById("sceneTabs");
+      var sceneVideo = document.getElementById("sceneVideo");
+      if (sceneTabsEl && sceneVideo) {
+        var SCENES = {
+          copy: {
+            n: "01", title: "选中复制，再粘贴到笔记",
+            desc: "在文档里划选一句话，动作栏立刻出现在鼠标旁。点一下「复制」，回到笔记里粘贴，中间不需要切换窗口或按快捷键。",
+            steps: ["划选一句话，动作栏在光标旁浮现", "轻点「复制」，提示气泡确认完成", "回到笔记直接粘贴，整句原样落位"],
+            video: "assets/demos/copy.mp4", poster: "assets/demos/copy.jpg",
+            alt: "真实操作录屏：划选一句话，动作栏在鼠标旁浮现，点击复制后粘贴到笔记"
+          },
+          cut: {
+            n: "02", title: "剪切一句，挪到随手记",
+            desc: "整理待办时，把一句话从列表里剪下来，粘贴到另一处——选中、点「剪切」、点「粘贴」，顺序调整几秒就能完成。",
+            steps: ["选中待办里的一行", "点「剪切」，这句话从原处移走", "点「粘贴」，把它放进随手记"],
+            video: "assets/demos/cut.mp4", poster: "assets/demos/cut.jpg",
+            alt: "真实操作录屏：选中待办里的一行，点击剪切后再粘贴到随手记"
+          },
+          search: {
+            n: "03", title: "选中术语，直接搜索",
+            desc: "读文档遇到不熟悉的词，选中它再点「搜索」，浏览器立刻打开搜索结果，不用先复制、再切窗口、再粘贴。",
+            steps: ["选中文档里的关键词", "点「搜索」，动作栏随即收起", "浏览器里已经打开搜索结果"],
+            video: "assets/demos/search.mp4", poster: "assets/demos/search.jpg",
+            alt: "真实操作录屏：选中「零拷贝传输」后点击搜索，浏览器打开搜索结果"
+          },
+          link: {
+            n: "04", title: "看到网址，一点就开",
+            desc: "笔记、聊天里看到想看的网址，选中后点「打开链接」，默认浏览器直接跳转到这个页面，不需要手动复制到地址栏。",
+            steps: ["选中笔记里的网址", "点「打开链接」", "默认浏览器立刻打开这个页面"],
+            video: "assets/demos/link.mp4", poster: "assets/demos/link.jpg",
+            alt: "真实操作录屏：选中笔记里的网址后点击打开链接，浏览器打开对应网页"
+          },
+          translate: {
+            n: "05", title: "英文句子，随手翻译",
+            desc: "读到喜欢的英文句子，选中它点「翻译」，浏览器里直接给出中文译文，阅读节奏不被打断。",
+            steps: ["选中英文句子", "点「翻译」", "浏览器里直接看到中文译文"],
+            video: "assets/demos/translate.mp4", poster: "assets/demos/translate.jpg",
+            alt: "真实操作录屏：选中英文句子后点击翻译，浏览器打开中文译文"
+          },
+          pin: {
+            n: "06", title: "贴到屏幕，随时对照",
+            desc: "评审时总要对照的一句话，点图钉钉在屏幕上，切换窗口也不会消失；需要时一键复制，用完点 × 收起。",
+            steps: ["选中想一直对照的话", "点图钉，贴纸落到屏幕上", "点复制或 ×，随时取用或收起"],
+            video: "assets/demos/pin.mp4", poster: "assets/demos/pin.jpg",
+            alt: "真实操作录屏：选中一句话后点击图钉生成贴纸，点击复制后显示已复制，再点关闭"
+          }
+        };
+        var sceneTabEls = Array.prototype.slice.call(sceneTabsEl.querySelectorAll(".scene-tab"));
+        var sceneCountEl = document.getElementById("sceneCount");
+        var sceneTitleEl = document.getElementById("sceneTitle");
+        var sceneDescEl = document.getElementById("sceneDesc");
+        var sceneStepsEl = document.getElementById("sceneSteps");
+        var sceneInView = true;
+        var sceneKey = "copy";
+
+        function scenePlay() {
+          if (mqReduceMotion.matches || !sceneInView || document.hidden) return;
+          var p = sceneVideo.play();
+          if (p && p.catch) p.catch(function () {});
+        }
+        function sceneSelect(key) {
+          var sc = SCENES[key];
+          if (!sc) return;
+          sceneKey = key;
+          sceneTabEls.forEach(function (t) {
+            var on = t.dataset.scene === key;
+            t.setAttribute("aria-selected", String(on));
+            t.tabIndex = on ? 0 : -1;
+          });
+          sceneCountEl.textContent = "场景 " + sc.n + " / 0" + sceneTabEls.length;
+          sceneTitleEl.textContent = sc.title;
+          sceneDescEl.textContent = sc.desc;
+          sceneVideo.setAttribute("aria-label", sc.alt);
+          sceneStepsEl.innerHTML = "";
+          sc.steps.forEach(function (txt, i) {
+            var li = document.createElement("li");
+            var b = document.createElement("b");
+            b.textContent = "0" + (i + 1);
+            li.appendChild(b);
+            li.appendChild(document.createTextNode(txt));
+            sceneStepsEl.appendChild(li);
+          });
+          sceneVideo.pause();
+          sceneVideo.poster = sc.poster;
+          sceneVideo.setAttribute("src", sc.video);
+          sceneVideo.load();
+          sceneVideo.classList.remove("swap");
+          void sceneVideo.offsetWidth;
+          sceneVideo.classList.add("swap");
+          if (mqReduceMotion.matches) {
+            sceneVideo.controls = true;
+          } else {
+            sceneVideo.controls = false;
+            try { sceneVideo.currentTime = 0; } catch (e) {}
+            scenePlay();
+          }
+        }
+        sceneTabEls.forEach(function (tab) {
+          tab.addEventListener("click", function () { sceneSelect(tab.dataset.scene); });
+        });
+        sceneTabsEl.addEventListener("keydown", function (e) {
+          var i = sceneTabEls.indexOf(document.activeElement);
+          if (i < 0) return;
+          if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+            e.preventDefault();
+            var n = (i + (e.key === "ArrowRight" ? 1 : sceneTabEls.length - 1)) % sceneTabEls.length;
+            sceneTabEls[n].focus();
+            sceneTabEls[n].click();
+          }
+        });
+        if ("IntersectionObserver" in window) {
+          var svObs = new IntersectionObserver(function (entries) {
+            sceneInView = entries[0].isIntersecting;
+            if (sceneInView) scenePlay(); else sceneVideo.pause();
+          }, { threshold: 0.15 });
+          svObs.observe(sceneVideo);
+        }
+        document.addEventListener("visibilitychange", function () {
+          if (document.hidden) sceneVideo.pause(); else scenePlay();
+        });
+        if (mqReduceMotion.addEventListener) {
+          mqReduceMotion.addEventListener("change", function () {
+            if (mqReduceMotion.matches) { sceneVideo.pause(); sceneVideo.removeAttribute("autoplay"); heroVideo && heroVideo.pause(); }
+            else { sceneVideo.setAttribute("autoplay", ""); scenePlay(); }
+          });
+        }
+        sceneTabEls[0].tabIndex = 0;
+        sceneTabEls.slice(1).forEach(function (t) { t.tabIndex = -1; });
       }
     })();
   </script>
