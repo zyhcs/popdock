@@ -17,6 +17,11 @@ const maxlenInput = $<HTMLInputElement>("maxlen");
 const maxlenVal = $<HTMLSpanElement>("maxlen-val");
 const searchSelect = $<HTMLSelectElement>("search-engine");
 const translateSelect = $<HTMLSelectElement>("translate-engine");
+const hotkeySelect = $<HTMLSelectElement>("hotkey");
+const pauseFullscreen = $<HTMLInputElement>("pause-fullscreen");
+const excludedApps = $<HTMLTextAreaElement>("excluded-apps");
+const autostartToggle = $<HTMLInputElement>("autostart");
+const onboardingBtn = $<HTMLButtonElement>("open-onboarding");
 const actionsEl = $<HTMLDivElement>("actions");
 const statusEl = $<HTMLSpanElement>("status");
 const saveBtn = $<HTMLButtonElement>("save");
@@ -169,6 +174,37 @@ function renderTriggers() {
   maxlenVal.textContent = String(config.max_text_length);
   searchSelect.value = config.search_engine;
   translateSelect.value = config.translate_engine;
+}
+
+const HOTKEY_OPTIONS = [
+  "Ctrl+Alt+Space",
+  "Ctrl+Alt+Q",
+  "Ctrl+Shift+Space",
+  "Alt+Q",
+  "Alt+Shift+Q",
+  "off",
+];
+
+function parseExcludedApps(text: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const line of text.split(/\r?\n/)) {
+    const v = line.trim();
+    if (!v) continue;
+    const key = v.toLowerCase().replace(/\.exe$/, "");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(v);
+  }
+  return out;
+}
+
+function renderGeneralExtras() {
+  const hk = HOTKEY_OPTIONS.includes(config.hotkey) ? config.hotkey : "Ctrl+Alt+Space";
+  hotkeySelect.value = hk;
+  pauseFullscreen.checked = config.pause_on_fullscreen !== false;
+  excludedApps.value = (config.excluded_apps || []).join("\n");
+  autostartToggle.checked = !!config.autostart;
 }
 
 function iconNode(def: ActionDef): HTMLDivElement {
@@ -433,6 +469,7 @@ function renderAll() {
   renderHistory();
   renderPositions();
   renderTriggers();
+  renderGeneralExtras();
   renderActions();
 }
 
@@ -497,6 +534,30 @@ translateSelect.addEventListener("change", () => {
   markDirty();
 });
 
+hotkeySelect.addEventListener("change", () => {
+  config.hotkey = hotkeySelect.value;
+  markDirty();
+});
+
+pauseFullscreen.addEventListener("change", () => {
+  config.pause_on_fullscreen = pauseFullscreen.checked;
+  markDirty();
+});
+
+excludedApps.addEventListener("input", () => {
+  config.excluded_apps = parseExcludedApps(excludedApps.value);
+  markDirty();
+});
+
+autostartToggle.addEventListener("change", () => {
+  config.autostart = autostartToggle.checked;
+  markDirty();
+});
+
+onboardingBtn.addEventListener("click", () => {
+  void invoke("open_onboarding").catch(() => {});
+});
+
 saveBtn.addEventListener("click", async () => {
   saveBtn.disabled = true;
   try {
@@ -508,9 +569,11 @@ saveBtn.addEventListener("click", async () => {
     config.font_size = clampInt(config.font_size, 10, 20, 13);
     config.bar_padding = clampInt(config.bar_padding, 0, 16, 6);
     config.enabled_actions = order.filter((id) => enabledSet().has(id));
+    config.excluded_apps = parseExcludedApps(excludedApps.value);
     await invoke("save_config", { config });
     renderHistory();
     renderAppearance();
+    renderGeneralExtras();
     void refreshHistoryInfo();
     setStatus("已保存", "saved");
     window.setTimeout(() => {
@@ -780,6 +843,13 @@ void listen<UpdateInfo>("update-available", (e) => {
   if (updatePhase === "idle" || updatePhase === "uptodate") {
     renderUpdateAvailable(e.payload);
   }
+});
+
+void listen<string>("open-tab", (e) => {
+  const tab = e.payload;
+  if (!isTabId(tab)) return;
+  switchTab(tab);
+  if (tab === "update") void checkForUpdate(true);
 });
 
 async function initUpdate() {
@@ -1428,7 +1498,11 @@ async function init() {
   order = normalizeOrder(config);
   autoUpdate.checked = config.auto_check_update;
   previewAuto.checked = demoWanted;
-  switchTab(readSavedTab() ?? "appearance", { persist: false });
+  const queryTab = new URLSearchParams(location.search).get("tab");
+  const bootTab: TabId = isTabId(queryTab)
+    ? queryTab
+    : (readSavedTab() ?? "appearance");
+  switchTab(bootTab, { persist: false });
   window.requestAnimationFrame(moveTabIndicator);
   if (document.fonts?.ready) {
     void document.fonts.ready.then(() => moveTabIndicator()).catch(() => {});
@@ -1440,6 +1514,10 @@ async function init() {
   void refreshHistoryInfo();
   void invoke("debug_log", { msg: "settings page loaded" }).catch(() => {});
   void initUpdate();
+  if (bootTab === "update") {
+    // Opened from the tray "检查更新…" entry: run a fresh check right away.
+    window.setTimeout(() => void checkForUpdate(true), 60);
+  }
 }
 
 void init();

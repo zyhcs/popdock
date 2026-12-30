@@ -42,6 +42,16 @@ export interface Config {
   bar_animation: string;
   hover_animation: string;
   tooltip_animation: string;
+  /** Global hotkey for showing the bar on the current selection; "off" disables it. */
+  hotkey: string;
+  /** Process names (e.g. "idea64.exe") where the bar never auto-appears. */
+  excluded_apps: string[];
+  /** Skip automatic triggering while a fullscreen app is in the foreground. */
+  pause_on_fullscreen: boolean;
+  /** Launch PopDock when signing in to Windows. */
+  autostart: boolean;
+  /** Whether the first-run onboarding has been completed. */
+  onboarding_done: boolean;
 }
 
 export const DEFAULT_CONFIG: Config = {
@@ -70,7 +80,7 @@ export const DEFAULT_CONFIG: Config = {
   bar_position: "auto",
   tooltip_position: "above",
   auto_check_update: true,
-  config_rev: 2,
+  config_rev: 3,
   history_enabled: true,
   history_retention_days: 30,
   history_max_entries: 1000,
@@ -82,4 +92,9 @@ export const DEFAULT_CONFIG: Config = {
   bar_animation: "pop",
   hover_animation: "highlight",
   tooltip_animation: "pop",
+  hotkey: "Ctrl+Alt+Space",
+  excluded_apps: [],
+  pause_on_fullscreen: true,
+  autostart: false,
+  onboarding_done: false,
 };

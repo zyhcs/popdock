@@ -4,9 +4,9 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>PopDock — 选中文字，即刻唤出动作栏</title>
-  <meta name="description" content="PopDock 是一款面向 Windows 的划词增强工具：在任意应用里划选或双击选中文字，鼠标旁立刻浮现毛玻璃动作栏，复制、贴到屏幕、搜索、翻译、朗读、文本整理与字数统计一步完成。支持页签式设置、外观定制、操作历史与应用内更新。" />
+  <meta name="description" content="PopDock 是一款面向 Windows 的划词增强工具：在任意应用里划选或双击选中文字，鼠标旁立刻浮现毛玻璃动作栏，复制、贴到屏幕、搜索、翻译、朗读、文本整理与字数统计一步完成。支持快捷键呼出与键盘操作、置顶贴纸、页签式设置、外观定制、操作历史与应用内更新。" />
   <meta property="og:title" content="PopDock — 选中文字，即刻唤出动作栏" />
-  <meta property="og:description" content="Windows 划词增强工具：划选文字，鼠标旁浮现毛玻璃动作栏。内置 13 个动作，可自由定制外观，支持贴到屏幕、历史记录与应用内更新。" />
+  <meta property="og:description" content="Windows 划词增强工具：划选文字，鼠标旁浮现毛玻璃动作栏。内置 13 个动作，可自由定制外观，支持快捷键呼出、置顶贴纸、历史记录、开机自启与应用内更新。" />
   <meta property="og:image" content="assets/screenshot-bar.png" />
   <meta name="theme-color" content="#09090b" />
   <link rel="icon" type="image/png" href="assets/logo.png" />
@@ -609,7 +609,7 @@
       <div class="wrap">
         <div class="hero-grid">
           <div class="hero-copy">
-            <span class="pill"><span class="ver">v0.7.0</span>Windows 10 / 11 · 免费开源</span>
+            <span class="pill"><span class="ver">v0.8.0</span>Windows 10 / 11 · 免费开源</span>
             <h1>选中文字，<br /><span class="grad-text">即刻唤出动作栏。</span></h1>
             <p class="hero-lead">PopDock 常驻系统托盘。在任意应用里划选或双击选中一段文字，鼠标旁立刻浮现一条毛玻璃质感的悬浮动作栏：复制、贴到屏幕、搜索、翻译、朗读、整理文本、字数统计……一步完成，而且不抢焦点。</p>
             <div class="hero-cta">
@@ -717,12 +717,12 @@
           <article class="feat reveal">
             <div class="fic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></div>
             <h3>贴到屏幕</h3>
-            <p>把选中的文字钉成置顶毛玻璃贴纸：跟随主题与强调色，自带字数统计、复制与关闭按钮，可拖动、可一键关闭，跨窗口随时对照。</p>
+            <p>把选中的文字钉成置顶毛玻璃贴纸：跟随主题与强调色，可拖动、双击就地编辑、一键调节字号与不透明度；内容与位置重启后自动恢复，跨窗口随时对照。</p>
           </article>
           <article class="feat reveal">
             <div class="fic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></svg></div>
             <h3>页签式设置</h3>
-            <p>外观 / 通用 / 动作栏 / 历史记录 / 更新五个页签分区切换，不用在长页面里滚动；支持方向键切换，并记住上次停留的位置。</p>
+            <p>外观 / 通用 / 动作栏 / 历史记录 / 更新五个页签分区切换，不用在长页面里滚动；支持方向键切换，并记住上次停留的位置。在「通用」里还能调整快捷键、排除的应用、全屏暂停与开机自启。</p>
           </article>
           <article class="feat reveal">
             <div class="fic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/><path d="M1.5 14h5M9.5 8h5M17.5 16h5"/></svg></div>
@@ -743,6 +743,21 @@
             <div class="fic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></div>
             <h3>不抢焦点</h3>
             <p>悬浮动作栏弹出与点击都不会夺走当前窗口的焦点，选区保持高亮；剪切、粘贴与文本替换直接作用于原来的应用。</p>
+          </article>
+          <article class="feat reveal">
+            <div class="fic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2.5"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></div>
+            <h3>快捷键与键盘操作</h3>
+            <p>选中文字后按 <code>Ctrl + Alt + 空格</code> 即可在光标旁呼出动作栏（组合可在设置里更换或关闭）；随后用 <code>←</code> <code>→</code> 切换动作、<code>Enter</code> 执行、<code>Esc</code> 关闭，全程不必碰鼠标。</p>
+          </article>
+          <article class="feat reveal">
+            <div class="fic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6v3.5L4 16h16l-2-3.5V9a6 6 0 0 0-6-6Z"/><path d="M9.5 19a2.5 2.5 0 0 0 5 0"/></svg></div>
+            <h3>不打扰的设置</h3>
+            <p>按进程名排除不需要划词的应用（如 IDE、远程桌面），全屏游戏、视频或浏览器全屏时自动暂停；托盘右键「暂停划词」可随时临时停用，再点一下恢复。</p>
+          </article>
+          <article class="feat reveal">
+            <div class="fic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg></div>
+            <h3>开机自启与上手引导</h3>
+            <p>设置页或托盘菜单一键开启开机自启；首次启动会用三步引导介绍选中即用、托盘与暂停、快捷键与键盘操作，之后可在设置页「系统」里重新查看。</p>
           </article>
           <article class="feat reveal">
             <div class="fic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></svg></div>
@@ -995,7 +1010,7 @@
           <article class="step reveal">
             <div class="step-num">1</div>
             <h3>下载并安装</h3>
-            <p>运行安装包，按向导完成安装。PopDock 会常驻系统托盘；关闭设置窗口不会退出，托盘右键菜单可以打开历史记录、设置或退出。</p>
+            <p>运行安装包，按向导完成安装。首次启动会有三步上手引导，之后 PopDock 常驻系统托盘；关闭设置窗口不会退出，托盘右键菜单可以打开历史记录、设置、暂停划词、开机自启、关闭全部贴纸、检查更新或退出。</p>
           </article>
           <article class="step reveal">
             <div class="step-num">2</div>
@@ -1005,7 +1020,7 @@
           <article class="step reveal">
             <div class="step-num">3</div>
             <h3>在动作栏里一步完成</h3>
-            <p>复制、剪切、粘贴、贴到屏幕、搜索、翻译、朗读、转换大小写、整理文本、字数统计——点击对应按钮就能完成。</p>
+            <p>复制、剪切、粘贴、贴到屏幕、搜索、翻译、朗读、转换大小写、整理文本、字数统计——点击对应按钮就能完成；也可以用快捷键呼出后按 <code>←</code> <code>→</code> 选择、<code>Enter</code> 执行。</p>
           </article>
         </div>
       </div>
@@ -1022,12 +1037,12 @@
               <div class="dl-file">
                 <div class="ext">EXE</div>
                 <div>
-                  <div class="fname">PopDock_0.7.0_x64-setup.exe</div>
+                  <div class="fname">PopDock_0.8.0_x64-setup.exe</div>
                   <div class="fmeta">NSIS 安装包 · 约 1.4 MB · Windows 10 / 11 x64</div>
                 </div>
               </div>
               <div class="dl-actions">
-                <a id="setup-link" class="btn btn-primary" href="https://github.com/zyhcs/popdock/releases/download/v0.7.0/PopDock_0.7.0_x64-setup.exe">
+                <a id="setup-link" class="btn btn-primary" href="https://github.com/zyhcs/popdock/releases/download/v0.8.0/PopDock_0.8.0_x64-setup.exe">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                   下载安装包
                 </a>
@@ -1058,7 +1073,7 @@
         <div class="faq reveal">
           <details open>
             <summary>PopDock 怎么获取我选中的文字？会改到剪贴板吗？<span class="plus" aria-hidden="true"></span></summary>
-            <div class="faq-body">划选或双击选中文字后，PopDock 会短暂向当前窗口发送复制指令读取选区文本，随后立即把剪贴板恢复为原来的文本内容。需要注意：它只备份与恢复剪贴板里的文本；如果原剪贴板是图片或文件，捕获选区后剪贴板会变成选中的文字。</div>
+            <div class="faq-body">划选或双击选中文字后，PopDock 会先对当前剪贴板做一份完整快照，再短暂向当前窗口发送复制指令读取选区文本，随后立即把剪贴板按快照原样恢复——你原本复制的文字、图片或文件都不会丢失。快照覆盖文本、HTML、图片与文件列表等常见格式；少数只以位图句柄或应用私有格式存放的剪贴板内容不保证能完整恢复。</div>
           </details>
           <details>
             <summary>哪些窗口里无法使用？<span class="plus" aria-hidden="true"></span></summary>
@@ -1066,7 +1081,19 @@
           </details>
           <details>
             <summary>需要联网吗？数据保存在哪里？<span class="plus" aria-hidden="true"></span></summary>
-            <div class="faq-body">日常使用不需要联网。配置保存在 <code>%APPDATA%\com.zyhcs.popdock\config.json</code>，历史记录默认保存在安装目录下的 <code>history\history.json</code>，都是本机明文文件，不会上传。只有在你使用搜索、翻译、打开链接，或检查更新时才会访问网络。</div>
+            <div class="faq-body">日常使用不需要联网。配置保存在 <code>%APPDATA%\com.zyhcs.popdock\config.json</code>，贴纸内容与位置保存在同目录的 <code>pins.json</code>，历史记录默认保存在安装目录下的 <code>history\history.json</code>，都是本机明文文件，不会上传。只有在你使用搜索、翻译、打开链接，或检查更新时才会访问网络。</div>
+          </details>
+          <details>
+            <summary>可以用快捷键呼出动作栏吗？<span class="plus" aria-hidden="true"></span></summary>
+            <div class="faq-body">可以。默认快捷键是 <code>Ctrl + Alt + 空格</code>：选中文字后按下即可在光标旁呼出动作栏，再用 <code>←</code> <code>→</code> 或 <code>↑</code> <code>↓</code> 切换高亮动作、<code>Enter</code> 执行、<code>Esc</code> 关闭。可在设置页「通用 → 快捷键呼出」换成其它组合或关闭；如果快捷键被其他程序占用，日志里会有记录，换一个组合即可。</div>
+          </details>
+          <details>
+            <summary>怎么避免在游戏、全屏视频或某些应用里误弹出？<span class="plus" aria-hidden="true"></span></summary>
+            <div class="faq-body">在设置页「通用」里开启「全屏时自动暂停」，并在「排除的应用」中按每行一个进程名填写不想被打扰的应用（例如 <code>idea64.exe</code>、<code>mstsc.exe</code>）。排除只影响自动弹出，手动按快捷键仍可呼出；需要临时全部停用时，右键托盘图标选择「暂停划词」即可。</div>
+          </details>
+          <details>
+            <summary>如何开启开机自启？首次引导还能再看吗？<span class="plus" aria-hidden="true"></span></summary>
+            <div class="faq-body">在设置页「通用 → 系统」打开「开机自启」，或在托盘右键菜单里勾选「开机自启」，程序会写入当前用户的启动项。首次启动时会自动弹出三步上手引导；之后想重新查看，点击设置页「通用 → 系统」里的「重新查看引导」即可。</div>
           </details>
           <details>
             <summary>怎么更新到新版本？<span class="plus" aria-hidden="true"></span></summary>
@@ -1109,7 +1136,7 @@
       "use strict";
 
       /* ---------- download links & nav state ---------- */
-      var latest = "https://github.com/zyhcs/popdock/releases/download/v0.7.0/PopDock_0.7.0_x64-setup.exe";
+      var latest = "https://github.com/zyhcs/popdock/releases/download/v0.8.0/PopDock_0.8.0_x64-setup.exe";
       var dl = document.getElementById("download-link");
       var setup = document.getElementById("setup-link");
       if (dl) dl.href = latest;

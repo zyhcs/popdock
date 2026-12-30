@@ -1,3 +1,4 @@
+mod autostart;
 mod config;
 mod history;
 mod hook;
@@ -7,22 +8,48 @@ mod win;
 
 use config::Config;
 use hook::Shared;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::os::windows::process::CommandExt;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
+
+fn default_pin_font() -> u32 {
+    14
+}
+
+fn default_pin_opacity() -> u32 {
+    100
+}
+
+/// One persistent sticky note (saved in `<config dir>/pins.json`).
+#[derive(Clone, Serialize, Deserialize, Debug)]
+pub struct PinRecord {
+    pub id: u64,
+    pub text: String,
+    pub x: i32,
+    pub y: i32,
+    #[serde(default = "default_pin_font")]
+    pub font_size: u32,
+    #[serde(default = "default_pin_opacity")]
+    pub opacity: u32,
+}
 
 pub struct AppState {
     pub config: Mutex<Config>,
     pub shared: Arc<Shared>,
     /// Text shown by each pinned "sticky" window, keyed by window label.
     pub pins: Mutex<HashMap<String, String>>,
+    /// Persistent metadata for sticky notes.
+    pub pin_records: Mutex<Vec<PinRecord>>,
     pub pin_seq: AtomicU64,
+    /// Runtime "pause triggering" switch (toggled from the tray menu).
+    pub suspended: AtomicBool,
     /// Persistent action history.
     pub history: Mutex<history::HistoryStore>,
 }
@@ -30,6 +57,9 @@ pub struct AppState {
 #[derive(Clone, Serialize)]
 pub struct SelectionPayload {
     pub text: String,
+    /// True when the bar was opened via the global hotkey and should accept
+    /// keyboard navigation.
+    pub keyboard: bool,
 }
 
 static SETUP_DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -45,13 +75,22 @@ fn get_config(state: State<'_, AppState>) -> Config {
 
 #[tauri::command]
 fn save_config(app: AppHandle, state: State<'_, AppState>, config: Config) -> Result<(), String> {
+    autostart::apply(config.autostart).map_err(|e| format!("无法设置开机自启：{e}"))?;
     config::save(&app, &config)?;
     *state.config.lock().unwrap() = config.clone();
+    hook::reregister_hotkey();
+    refresh_tray_menu(&app);
     let _ = app.emit("config-changed", ());
     // Pick up a changed history directory / retention rule immediately.
     let _ = history::sync(&app, &config);
     log::log("config saved");
     Ok(())
+}
+
+/// Leave keyboard-navigation mode (called by the bar after executing an action).
+#[tauri::command]
+fn kb_nav_off() {
+    hook::set_kb_nav(false);
 }
 
 #[tauri::command]
@@ -208,19 +247,93 @@ fn speak(text: String) -> Result<(), String> {
     Ok(())
 }
 
-/// Pin a piece of text on screen as a small always-on-top sticky card.
-#[tauri::command]
-async fn pin_text(app: AppHandle, state: State<'_, AppState>, text: String) -> Result<(), String> {
-    let text = text.trim_end().to_string();
-    if text.is_empty() {
-        return Err("没有可贴出的文字".into());
+// --- sticky notes (pins) ----------------------------------------------------
+
+fn pins_file(app: &AppHandle) -> PathBuf {
+    app.path()
+        .app_config_dir()
+        .map(|d| d.join("pins.json"))
+        .unwrap_or_else(|_| PathBuf::from("pins.json"))
+}
+
+fn load_pin_records(app: &AppHandle) -> Vec<PinRecord> {
+    match std::fs::read_to_string(pins_file(app)) {
+        Ok(s) => serde_json::from_str::<Vec<PinRecord>>(&s).unwrap_or_else(|e| {
+            log::log(format!("pins.json parse failed: {e}"));
+            Vec::new()
+        }),
+        Err(_) => Vec::new(),
     }
-    let id = state.pin_seq.fetch_add(1, Ordering::SeqCst) + 1;
+}
+
+fn save_pin_records(app: &AppHandle, records: &[PinRecord]) {
+    let path = pins_file(app);
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    match serde_json::to_string_pretty(records) {
+        Ok(data) => {
+            if let Err(e) = std::fs::write(&path, data) {
+                log::log(format!("pin save failed: {e}"));
+            }
+        }
+        Err(e) => log::log(format!("pin serialize failed: {e}")),
+    }
+}
+
+fn persist_pins(app: &AppHandle) {
+    let records = app.state::<AppState>().pin_records.lock().unwrap().clone();
+    save_pin_records(app, &records);
+}
+
+fn label_id(label: &str) -> Option<u64> {
+    label.strip_prefix("pin-")?.parse::<u64>().ok()
+}
+
+static PIN_MOVE_GEN: AtomicU64 = AtomicU64::new(0);
+static PIN_SAVE_PENDING: AtomicBool = AtomicBool::new(false);
+
+/// Debounced save while a pin is being dragged (Moved fires per frame).
+fn schedule_pin_save(app: AppHandle) {
+    PIN_MOVE_GEN.fetch_add(1, Ordering::SeqCst);
+    if PIN_SAVE_PENDING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let _ = std::thread::spawn(move || loop {
+        let gen = PIN_MOVE_GEN.load(Ordering::SeqCst);
+        std::thread::sleep(Duration::from_millis(350));
+        if PIN_MOVE_GEN.load(Ordering::SeqCst) != gen {
+            continue;
+        }
+        persist_pins(&app);
+        if PIN_MOVE_GEN.load(Ordering::SeqCst) == gen {
+            PIN_SAVE_PENDING.store(false, Ordering::SeqCst);
+            break;
+        }
+    });
+}
+
+enum PinPlacement {
+    Cursor,
+    Saved(i32, i32),
+}
+
+fn create_pin_window(
+    app: &AppHandle,
+    id: u64,
+    text: String,
+    placement: PinPlacement,
+    focus: bool,
+) -> Result<(), String> {
     let label = format!("pin-{id}");
-    state.pins.lock().unwrap().insert(label.clone(), text);
+    app.state::<AppState>()
+        .pins
+        .lock()
+        .unwrap()
+        .insert(label.clone(), text);
 
     let url = tauri::WebviewUrl::App(format!("pin.html?label={label}").into());
-    let w = tauri::WebviewWindowBuilder::new(&app, &label, url)
+    let w = tauri::WebviewWindowBuilder::new(app, &label, url)
         .title("PopDock 贴纸")
         .inner_size(320.0, 240.0)
         .decorations(false)
@@ -231,7 +344,7 @@ async fn pin_text(app: AppHandle, state: State<'_, AppState>, text: String) -> R
         .maximizable(false)
         .minimizable(false)
         .shadow(false)
-        .focused(true)
+        .focused(focus)
         .on_page_load(|_wv, payload| {
             log::log(format!(
                 "pin page load: {:?} {}",
@@ -241,23 +354,99 @@ async fn pin_text(app: AppHandle, state: State<'_, AppState>, text: String) -> R
         })
         .build()
         .map_err(|e| {
-            state.pins.lock().unwrap().remove(&label);
+            app.state::<AppState>()
+                .pins
+                .lock()
+                .unwrap()
+                .remove(&label);
             format!("创建贴纸窗口失败：{e}")
         })?;
 
-    // Place the card near the selection cursor, clamped to the work area.
-    let cx = state.shared.cursor_x.load(Ordering::SeqCst);
-    let cy = state.shared.cursor_y.load(Ordering::SeqCst);
     let scale = w.scale_factor().unwrap_or(1.0);
     let ww = (320.0 * scale).round() as i32;
     let wh = (240.0 * scale).round() as i32;
-    let work = win::work_area_for_point(cx, cy);
-    let gap = (16.0 * scale).round() as i32;
-    let x = (cx + gap).clamp(work.left, (work.right - ww).max(work.left));
-    let y = (cy + gap).clamp(work.top, (work.bottom - wh).max(work.top));
+    let (want_x, want_y) = match placement {
+        PinPlacement::Cursor => {
+            let st = app.state::<AppState>();
+            let cx = st.shared.cursor_x.load(Ordering::SeqCst);
+            let cy = st.shared.cursor_y.load(Ordering::SeqCst);
+            let gap = (16.0 * scale).round() as i32;
+            (cx + gap, cy + gap)
+        }
+        PinPlacement::Saved(x, y) => (x, y),
+    };
+    // Clamp into the nearest monitor's work area (also heals saved positions
+    // after a monitor layout change).
+    let work = win::work_area_for_point(want_x + ww / 2, want_y + wh / 2);
+    let x = want_x.clamp(work.left, (work.right - ww).max(work.left));
+    let y = want_y.clamp(work.top, (work.bottom - wh).max(work.top));
     let _ = w.set_position(tauri::PhysicalPosition::new(x, y));
     log::log(format!("pin created {label} at ({x},{y})"));
     Ok(())
+}
+
+fn update_pin_record_position(app: &AppHandle, id: u64, x: i32, y: i32) {
+    let st = app.state::<AppState>();
+    let mut recs = st.pin_records.lock().unwrap();
+    if let Some(r) = recs.iter_mut().find(|r| r.id == id) {
+        r.x = x;
+        r.y = y;
+    }
+}
+
+/// Pin a piece of text on screen as a small always-on-top sticky card.
+#[tauri::command]
+async fn pin_text(app: AppHandle, state: State<'_, AppState>, text: String) -> Result<(), String> {
+    let text = text.trim_end().to_string();
+    if text.is_empty() {
+        return Err("没有可贴出的文字".into());
+    }
+    let id = state.pin_seq.fetch_add(1, Ordering::SeqCst) + 1;
+    state.pin_records.lock().unwrap().push(PinRecord {
+        id,
+        text: text.clone(),
+        x: 0,
+        y: 0,
+        font_size: default_pin_font(),
+        opacity: default_pin_opacity(),
+    });
+    if let Err(e) = create_pin_window(&app, id, text, PinPlacement::Cursor, true) {
+        state.pin_records.lock().unwrap().retain(|r| r.id != id);
+        return Err(e);
+    }
+    if let Some(w) = app.get_webview_window(&format!("pin-{id}")) {
+        if let Ok(pos) = w.outer_position() {
+            update_pin_record_position(&app, id, pos.x, pos.y);
+        }
+    }
+    persist_pins(&app);
+    Ok(())
+}
+
+/// Restore sticky notes saved from a previous session.
+fn restore_pins(app: &AppHandle) {
+    let records = load_pin_records(app);
+    if records.is_empty() {
+        return;
+    }
+    {
+        let st = app.state::<AppState>();
+        let max_id = records.iter().map(|r| r.id).max().unwrap_or(0);
+        st.pin_seq.store(max_id, Ordering::SeqCst);
+        st.pin_records.lock().unwrap().extend(records.iter().cloned());
+    }
+    for rec in records {
+        if let Err(e) = create_pin_window(
+            app,
+            rec.id,
+            rec.text.clone(),
+            PinPlacement::Saved(rec.x, rec.y),
+            false,
+        ) {
+            log::log(format!("restore pin-{} failed: {e}", rec.id));
+        }
+    }
+    log::log("pins restored from pins.json");
 }
 
 #[tauri::command]
@@ -271,16 +460,114 @@ fn get_pin_text(state: State<'_, AppState>, label: String) -> Result<String, Str
         .ok_or_else(|| "贴纸内容不存在".to_string())
 }
 
+#[derive(Serialize)]
+struct PinMeta {
+    font_size: u32,
+    opacity: u32,
+}
+
+#[tauri::command]
+fn get_pin_meta(state: State<'_, AppState>, label: String) -> PinMeta {
+    let fallback = PinMeta {
+        font_size: default_pin_font(),
+        opacity: default_pin_opacity(),
+    };
+    let Some(id) = label_id(&label) else {
+        return fallback;
+    };
+    let recs = state.pin_records.lock().unwrap();
+    match recs.iter().find(|r| r.id == id) {
+        Some(r) => PinMeta {
+            font_size: r.font_size,
+            opacity: r.opacity,
+        },
+        None => fallback,
+    }
+}
+
+#[tauri::command]
+fn update_pin_text(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    label: String,
+    text: String,
+) -> Result<(), String> {
+    let text = text.trim_end().to_string();
+    if text.trim().is_empty() {
+        return Err("贴纸内容不能为空".into());
+    }
+    state.pins.lock().unwrap().insert(label.clone(), text.clone());
+    if let Some(id) = label_id(&label) {
+        let mut recs = state.pin_records.lock().unwrap();
+        if let Some(r) = recs.iter_mut().find(|r| r.id == id) {
+            r.text = text;
+        }
+    }
+    persist_pins(&app);
+    Ok(())
+}
+
+#[tauri::command]
+fn update_pin_style(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    label: String,
+    font_size: u32,
+    opacity: u32,
+) -> Result<(), String> {
+    let font_size = font_size.clamp(11, 24);
+    let opacity = opacity.clamp(50, 100);
+    if let Some(id) = label_id(&label) {
+        let mut recs = state.pin_records.lock().unwrap();
+        if let Some(r) = recs.iter_mut().find(|r| r.id == id) {
+            r.font_size = font_size;
+            r.opacity = opacity;
+        }
+    }
+    persist_pins(&app);
+    Ok(())
+}
+
 #[tauri::command]
 async fn close_pin(app: AppHandle, state: State<'_, AppState>, label: String) -> Result<(), String> {
     if !label.starts_with("pin-") {
         return Ok(());
     }
     state.pins.lock().unwrap().remove(&label);
+    if let Some(id) = label_id(&label) {
+        state.pin_records.lock().unwrap().retain(|r| r.id != id);
+    }
+    persist_pins(&app);
     if let Some(w) = app.get_webview_window(&label) {
         let _ = w.close();
     }
     Ok(())
+}
+
+fn close_all_pins_now(app: &AppHandle) {
+    {
+        let st = app.state::<AppState>();
+        st.pin_records.lock().unwrap().clear();
+        st.pins.lock().unwrap().clear();
+    }
+    persist_pins(app);
+    let labels: Vec<String> = app
+        .webview_windows()
+        .keys()
+        .filter(|l| l.starts_with("pin-"))
+        .cloned()
+        .collect();
+    for l in labels {
+        if let Some(w) = app.get_webview_window(&l) {
+            let _ = w.close();
+        }
+    }
+    log::log("all pins closed");
+}
+
+#[tauri::command]
+fn close_all_pins(app: AppHandle) {
+    close_all_pins_now(&app);
 }
 
 #[tauri::command]
@@ -458,25 +745,28 @@ async fn pick_folder(initial: Option<String>) -> Result<Option<String>, String> 
     .map_err(|e| e.to_string())?
 }
 
-/// Open (or lazily create) the settings window.
-fn open_settings(app: &AppHandle) {
+/// Open (or lazily create) the settings window, optionally landing on a tab.
+fn open_settings_tab(app: &AppHandle, tab: Option<&str>) {
     if let Some(w) = app.get_webview_window("settings") {
         let _ = w.show();
         let _ = w.unminimize();
         let _ = w.set_focus();
+        if let Some(t) = tab {
+            let _ = w.emit("open-tab", t);
+        }
         log::log("settings window focused");
         return;
     }
-    match tauri::WebviewWindowBuilder::new(
-        app,
-        "settings",
-        tauri::WebviewUrl::App("settings.html".into()),
-    )
-    .title("PopDock 设置")
-    .inner_size(860.0, 760.0)
-    .min_inner_size(640.0, 480.0)
-    .center()
-    .build()
+    let url = match tab {
+        Some(t) => tauri::WebviewUrl::App(format!("settings.html?tab={t}").into()),
+        None => tauri::WebviewUrl::App("settings.html".into()),
+    };
+    match tauri::WebviewWindowBuilder::new(app, "settings", url)
+        .title("PopDock 设置")
+        .inner_size(860.0, 760.0)
+        .min_inner_size(640.0, 480.0)
+        .center()
+        .build()
     {
         Ok(w) => {
             let _ = w.set_focus();
@@ -486,9 +776,140 @@ fn open_settings(app: &AppHandle) {
     }
 }
 
+fn open_settings(app: &AppHandle) {
+    open_settings_tab(app, None);
+}
+
 #[tauri::command]
 fn show_settings(app: AppHandle) {
     open_settings(&app);
+}
+
+/// Show the first-run onboarding window (recreated each time it is opened).
+fn focus_onboarding_later(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        // The click that opened the window can re-activate the caller right
+        // after creation; grab focus once that has settled.
+        std::thread::sleep(std::time::Duration::from_millis(320));
+        if let Some(w) = app.get_webview_window("onboarding") {
+            let _ = w.set_focus();
+            if let Ok(h) = w.hwnd() {
+                win::force_foreground(h.0 as win::HWND);
+            }
+        }
+    });
+}
+
+fn show_onboarding_window(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("onboarding") {
+        let _ = w.show();
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+        if let Ok(h) = w.hwnd() {
+            win::force_foreground(h.0 as win::HWND);
+        }
+        focus_onboarding_later(app);
+        return;
+    }
+    match tauri::WebviewWindowBuilder::new(
+        app,
+        "onboarding",
+        tauri::WebviewUrl::App("onboarding.html".into()),
+    )
+    .title("欢迎使用 PopDock")
+    .inner_size(640.0, 640.0)
+    .resizable(false)
+    .maximizable(false)
+    .always_on_top(true)
+    .center()
+    .build()
+    {
+        Ok(w) => {
+            let _ = w.set_focus();
+            if let Ok(h) = w.hwnd() {
+                win::force_foreground(h.0 as win::HWND);
+            }
+            log::log("onboarding window created");
+            focus_onboarding_later(app);
+        }
+        Err(e) => log::log(format!("failed to create onboarding window: {e}")),
+    }
+}
+
+#[tauri::command]
+async fn open_onboarding(app: AppHandle) {
+    // Must not run on the main thread: building a WebView2 window inside a
+    // synchronous command deadlocks the event loop when reopened from Settings.
+    show_onboarding_window(&app);
+}
+
+#[tauri::command]
+fn complete_onboarding(app: AppHandle, state: State<'_, AppState>) {
+    {
+        let mut cfg = state.config.lock().unwrap();
+        if !cfg.onboarding_done {
+            cfg.onboarding_done = true;
+            if let Err(e) = config::save(&app, &cfg) {
+                log::log(format!("save onboarding_done failed: {e}"));
+            }
+        }
+    }
+    if let Some(w) = app.get_webview_window("onboarding") {
+        let _ = w.close();
+    }
+}
+
+/// Build the tray context menu from the current state.
+fn build_tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+    let paused = app.state::<AppState>().suspended.load(Ordering::SeqCst);
+    let autostart = app.state::<AppState>().config.lock().unwrap().autostart;
+    let history_item = MenuItem::with_id(app, "history", "历史记录…", true, None::<&str>)?;
+    let settings_item = MenuItem::with_id(app, "settings", "设置…", true, None::<&str>)?;
+    let pause_item =
+        CheckMenuItem::with_id(app, "pause", "暂停划词", true, paused, None::<&str>)?;
+    let autostart_item =
+        CheckMenuItem::with_id(app, "autostart", "开机自启", true, autostart, None::<&str>)?;
+    let close_pins_item =
+        MenuItem::with_id(app, "close_pins", "关闭全部贴纸", true, None::<&str>)?;
+    let check_update_item =
+        MenuItem::with_id(app, "check_update", "检查更新…", true, None::<&str>)?;
+    let quit_item = MenuItem::with_id(app, "quit", "退出 PopDock", true, None::<&str>)?;
+    let sep1 = PredefinedMenuItem::separator(app)?;
+    let sep2 = PredefinedMenuItem::separator(app)?;
+    Menu::with_items(
+        app,
+        &[
+            &history_item,
+            &settings_item,
+            &sep1,
+            &pause_item,
+            &autostart_item,
+            &close_pins_item,
+            &check_update_item,
+            &sep2,
+            &quit_item,
+        ],
+    )
+}
+
+fn refresh_tray_menu(app: &AppHandle) {
+    let Some(tray) = app.tray_by_id("popdock") else {
+        return;
+    };
+    match build_tray_menu(app) {
+        Ok(menu) => {
+            let _ = tray.set_menu(Some(menu));
+        }
+        Err(e) => log::log(format!("rebuild tray menu failed: {e}")),
+    }
+    let paused = app.state::<AppState>().suspended.load(Ordering::SeqCst);
+    let tip = if paused {
+        "PopDock — 已暂停划词（右键恢复）"
+    } else {
+        "PopDock — 选中文字唤出动作栏"
+    };
+    let _ = tray.set_tooltip(Some(tip));
 }
 
 /// Open (or lazily create) the history panel window.
@@ -591,25 +1012,27 @@ pub fn run() {
 
             let shared = Arc::new(Shared::new(hwnd));
             let auto_check_update = cfg.auto_check_update;
+            let onboarding_needed = !cfg.onboarding_done;
+            let autostart_enabled = cfg.autostart;
             let cfg_for_history = cfg.clone();
             app.manage(AppState {
                 config: Mutex::new(cfg),
                 shared: shared.clone(),
                 pins: Mutex::new(HashMap::new()),
+                pin_records: Mutex::new(Vec::new()),
                 pin_seq: AtomicU64::new(0),
+                suspended: AtomicBool::new(false),
                 // Start with an unset dir so the first sync() loads the existing
                 // history.json instead of overwriting it with an empty list.
                 history: Mutex::new(history::HistoryStore::new(std::path::PathBuf::new())),
             });
             app.manage(update::UpdateState::default());
             let _ = history::sync(&handle, &cfg_for_history);
+            autostart::sync(autostart_enabled);
+            restore_pins(&handle);
 
             // Tray icon + menu
-            let history_item = MenuItem::with_id(app, "history", "历史记录…", true, None::<&str>)?;
-            let settings_item = MenuItem::with_id(app, "settings", "设置…", true, None::<&str>)?;
-            let quit_item = MenuItem::with_id(app, "quit", "退出 PopDock", true, None::<&str>)?;
-            let sep = PredefinedMenuItem::separator(app)?;
-            let menu = Menu::with_items(app, &[&history_item, &settings_item, &sep, &quit_item])?;
+            let menu = build_tray_menu(&handle)?;
             let icon = app
                 .default_window_icon()
                 .cloned()
@@ -623,6 +1046,35 @@ pub fn run() {
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "history" => open_history(app),
                     "settings" => open_settings(app),
+                    "pause" => {
+                        let st = app.state::<AppState>();
+                        let now = !st.suspended.load(Ordering::SeqCst);
+                        st.suspended.store(now, Ordering::SeqCst);
+                        if now {
+                            st.shared.hide();
+                        }
+                        log::log(format!("pause toggled: {now}"));
+                        refresh_tray_menu(app);
+                    }
+                    "autostart" => {
+                        let new_val = {
+                            let st = app.state::<AppState>();
+                            let mut cfg = st.config.lock().unwrap();
+                            let v = !cfg.autostart;
+                            cfg.autostart = v;
+                            if let Err(e) = config::save(app, &cfg) {
+                                log::log(format!("save autostart config failed: {e}"));
+                            }
+                            v
+                        };
+                        if let Err(e) = autostart::apply(new_val) {
+                            log::log(format!("autostart apply failed: {e}"));
+                        }
+                        let _ = app.emit("config-changed", ());
+                        refresh_tray_menu(app);
+                    }
+                    "close_pins" => close_all_pins_now(app),
+                    "check_update" => open_settings_tab(app, Some("update")),
                     "quit" => app.exit(0),
                     _ => {}
                 })
@@ -709,6 +1161,9 @@ pub fn run() {
             if open_history_on_start {
                 open_history(&handle);
             }
+            if onboarding_needed && !open_settings_on_start && !open_history_on_start {
+                show_onboarding_window(&handle);
+            }
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -720,16 +1175,46 @@ pub fn run() {
                     api.prevent_close();
                     let _ = window.hide();
                 }
+                if label == "onboarding" {
+                    let st = window.state::<AppState>();
+                    let mut cfg = st.config.lock().unwrap();
+                    if !cfg.onboarding_done {
+                        cfg.onboarding_done = true;
+                        let app = window.app_handle();
+                        if let Err(e) = config::save(app, &cfg) {
+                            log::log(format!("save onboarding_done failed: {e}"));
+                        }
+                    }
+                }
             }
-            if label.starts_with("pin-") && matches!(event, WindowEvent::Destroyed) {
-                let st = window.state::<AppState>();
-                st.pins.lock().unwrap().remove(label);
+            if label.starts_with("pin-") {
+                match event {
+                    WindowEvent::Moved(pos) => {
+                        if let Some(id) = label_id(label) {
+                            let st = window.state::<AppState>();
+                            {
+                                let mut recs = st.pin_records.lock().unwrap();
+                                if let Some(r) = recs.iter_mut().find(|r| r.id == id) {
+                                    r.x = pos.x;
+                                    r.y = pos.y;
+                                }
+                            }
+                            schedule_pin_save(window.app_handle().clone());
+                        }
+                    }
+                    WindowEvent::Destroyed => {
+                        let st = window.state::<AppState>();
+                        st.pins.lock().unwrap().remove(label);
+                    }
+                    _ => {}
+                }
             }
         })
         .invoke_handler(tauri::generate_handler![
             get_config,
             save_config,
             debug_log,
+            kb_nav_off,
             position_bar,
             hide_bar,
             copy_text,
@@ -750,9 +1235,15 @@ pub fn run() {
             pick_folder,
             pin_text,
             get_pin_text,
+            get_pin_meta,
+            update_pin_text,
+            update_pin_style,
             close_pin,
+            close_all_pins,
             resize_pin,
             start_pin_drag,
+            open_onboarding,
+            complete_onboarding,
             check_update,
             get_update_status,
             download_update,

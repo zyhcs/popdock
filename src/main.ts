@@ -27,6 +27,49 @@ let config: Config = DEFAULT_CONFIG;
 let currentText = "";
 let hideTimer: number | undefined;
 
+/** Buttons currently rendered, in visual order (for ← → / Enter keyboard nav). */
+let rendered: { btn: HTMLButtonElement; def: ActionDef }[] = [];
+let kbMode = false;
+let kbIndex = 0;
+
+function updateKbHighlight() {
+  rendered.forEach(({ btn }, i) => {
+    btn.classList.toggle("kb", kbMode && i === kbIndex);
+  });
+}
+
+/** Leave keyboard-navigation mode and notify Rust to release the keyboard hook. */
+function kbOff(notifyRust = true) {
+  if (!kbMode) return;
+  kbMode = false;
+  kbIndex = 0;
+  updateKbHighlight();
+  if (notifyRust) {
+    void Promise.resolve(invoke("kb_nav_off")).catch(() => {});
+  }
+}
+
+function handleNav(vk: number) {
+  if (!kbMode || rendered.length === 0) return;
+  const n = rendered.length;
+  if (vk === 0x25 || vk === 0x26) {
+    kbIndex = (kbIndex - 1 + n) % n;
+    updateKbHighlight();
+  } else if (vk === 0x27 || vk === 0x28) {
+    kbIndex = (kbIndex + 1) % n;
+    updateKbHighlight();
+  } else if (vk === 0x0d) {
+    const item = rendered[kbIndex];
+    if (item && !item.btn.classList.contains("busy")) {
+      kbOff();
+      void onAction(item.def, item.btn);
+    }
+  } else if (vk === 0x1b) {
+    kbOff();
+    void invoke("hide_bar");
+  }
+}
+
 function resolveTheme(mode: Config["theme"]): "dark" | "light" {
   if (mode === "dark" || mode === "light") return mode;
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
@@ -93,6 +136,8 @@ function renderBar(text: string) {
   window.clearTimeout(hideTimer);
   bar.innerHTML = "";
   bar.classList.remove("info-mode");
+  rendered = [];
+  kbIndex = kbMode ? 0 : -1;
 
   const defs = config.enabled_actions
     .map(getAction)
@@ -132,6 +177,7 @@ function renderBar(text: string) {
       void onAction(def, btn);
     });
     bar.appendChild(btn);
+    rendered.push({ btn, def });
   }
 
   if (defs.length === 0) {
@@ -140,6 +186,8 @@ function renderBar(text: string) {
     empty.textContent = "没有可用动作，请在托盘的「设置」中启用";
     bar.appendChild(empty);
   }
+
+  updateKbHighlight();
 
   // restart pop-in animation
   bar.classList.remove("anim");
@@ -150,6 +198,8 @@ function renderBar(text: string) {
 }
 
 function showInfo(message: string) {
+  kbOff();
+  rendered = [];
   bar.innerHTML = "";
   const box = document.createElement("div");
   box.className = "info";
@@ -187,12 +237,17 @@ async function onAction(def: ActionDef, btn: HTMLButtonElement) {
   }
 }
 
-void listen<{ text: string }>("selection", (e) => {
+void listen<{ text: string; keyboard?: boolean }>("selection", (e) => {
   currentText = e.payload.text;
-  dlog(`selection event received: ${currentText.length} chars`);
+  kbMode = !!e.payload.keyboard;
+  dlog(`selection event received: ${currentText.length} chars, keyboard=${kbMode}`);
   applyTheme();
   applyAppearance();
   renderBar(currentText);
+});
+
+void listen<number>("kb-nav", (e) => {
+  handleNav(e.payload);
 });
 
 void listen("config-changed", () => {

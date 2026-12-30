@@ -206,6 +206,13 @@ html[data-bar-anim="none"] .bar.anim {
   background: var(--hover);
 }
 
+/* Keyboard navigation highlight (bar opened via global hotkey). */
+.act.kb {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+  box-shadow: 0 0 0 1.5px var(--accent),
+    0 0 12px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
 .act:active {
   transform: scale(0.88);
 }
@@ -298,6 +305,7 @@ html[data-hover="scale"] .act:active {
 }
 
 .act:hover .tip,
+.act.kb .tip,
 .act:focus-visible .tip {
   opacity: 1;
   transform: translateX(-50%) translateY(0) scale(1);
@@ -330,6 +338,7 @@ html[data-tip-anim="fade"] .act .tip {
 }
 
 html[data-tip-anim="fade"] .act:hover .tip,
+html[data-tip-anim="fade"] .act.kb .tip,
 html[data-tip-anim="fade"] .act:focus-visible .tip {
   transform: translateX(-50%);
 }
@@ -340,6 +349,7 @@ html[data-tip-anim="slide"] .act .tip {
 }
 
 html[data-tip-anim="slide"] .act:hover .tip,
+html[data-tip-anim="slide"] .act.kb .tip,
 html[data-tip-anim="slide"] .act:focus-visible .tip {
   transform: translateX(-50%) translateY(0);
 }
@@ -350,6 +360,7 @@ html[data-tip-anim="none"] .act .tip {
 }
 
 html[data-tip-anim="none"] .act:hover .tip,
+html[data-tip-anim="none"] .act.kb .tip,
 html[data-tip-anim="none"] .act:focus-visible .tip {
   transform: translateX(-50%);
   transition: none;

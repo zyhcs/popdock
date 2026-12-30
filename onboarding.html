@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>欢迎使用 PopDock</title>
+  </head>
+  <body>
+    <main class="wrap">
+      <header class="hero">
+        <div class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v3a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 9.5v-3Z" />
+            <path d="M8 19h8M12 12v7" />
+          </svg>
+        </div>
+        <div>
+          <h1>欢迎使用 PopDock</h1>
+          <p class="sub">三步快速上手：选中文字，动作栏就在鼠标旁</p>
+        </div>
+      </header>
+
+      <ol class="steps">
+        <li class="step">
+          <div class="num" aria-hidden="true">1</div>
+          <div class="content">
+            <h2>选中即用，不抢焦点</h2>
+            <p>在任意应用里拖选或双击选中文字，动作栏会立刻浮现在光标旁，当前窗口的焦点和选区都不会被打断。</p>
+            <div class="demo" aria-hidden="true">
+              <span class="demo-act on"><i></i><b>复制</b></span>
+              <span class="demo-act"><i></i><b>搜索</b></span>
+              <span class="demo-act"><i></i><b>翻译</b></span>
+              <span class="demo-sep"></span>
+              <span class="demo-act"><i></i><b>贴到屏幕</b></span>
+            </div>
+          </div>
+        </li>
+        <li class="step">
+          <div class="num" aria-hidden="true">2</div>
+          <div class="content">
+            <h2>常驻托盘，随时可暂停</h2>
+            <p>PopDock 在系统托盘里安静待命。右键托盘图标可以打开历史记录、设置、暂停划词或开启开机自启。Windows 11 里图标默认收在右下角的 <code>^</code> 中。</p>
+          </div>
+        </li>
+        <li class="step">
+          <div class="num" aria-hidden="true">3</div>
+          <div class="content">
+            <h2>快捷键与键盘操作</h2>
+            <p>选中文字后按 <kbd id="hk">Ctrl+Alt+Space</kbd> 也能呼出动作栏，然后按 <kbd>←</kbd> <kbd>→</kbd> 选择动作、<kbd>Enter</kbd> 执行、<kbd>Esc</kbd> 关闭。</p>
+            <p class="muted">快捷键、排除的应用、全屏暂停等都可以在「设置 → 通用」中调整。</p>
+          </div>
+        </li>
+      </ol>
+
+      <footer class="actions">
+        <button id="open-settings" class="ghost" type="button">先看看设置</button>
+        <button id="start" class="primary" type="button">开始使用</button>
+      </footer>
+    </main>
+    <script type="module" src="/src/onboarding.ts"></script>
+  </body>
+</html>

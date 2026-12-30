@@ -253,6 +253,39 @@
                 <span class="range-val" id="maxlen-val">4000</span>
               </div>
             </div>
+            <div class="row">
+              <div class="meta">
+                <div class="name">快捷键呼出</div>
+                <div class="hint">选中文字后按下快捷键即可唤出动作栏，并可用 ← → 选择、Enter 执行、Esc 关闭；选「关闭」则不注册</div>
+              </div>
+              <select id="hotkey">
+                <option value="Ctrl+Alt+Space">Ctrl + Alt + 空格</option>
+                <option value="Ctrl+Alt+Q">Ctrl + Alt + Q</option>
+                <option value="Ctrl+Shift+Space">Ctrl + Shift + 空格</option>
+                <option value="Alt+Q">Alt + Q</option>
+                <option value="Alt+Shift+Q">Alt + Shift + Q</option>
+                <option value="off">关闭</option>
+              </select>
+            </div>
+            <div class="row">
+              <div class="meta">
+                <div class="name">全屏时自动暂停</div>
+                <div class="hint">玩游戏、看全屏视频或浏览器全屏时，划词不自动弹出动作栏</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="pause-fullscreen" />
+                <span class="track"></span>
+              </label>
+            </div>
+            <div class="row stack">
+              <div class="meta">
+                <div class="name">排除的应用</div>
+                <div class="hint">在这些应用里划词不会自动弹出动作栏（每行一个进程名，例如 idea64.exe、mstsc.exe、windowsterminal.exe；快捷键手动呼出仍可使用）</div>
+              </div>
+              <div class="dir-wrap">
+                <textarea id="excluded-apps" rows="3" placeholder="每行一个进程名，例如：&#10;idea64.exe&#10;windowsterminal.exe&#10;mstsc.exe" spellcheck="false" autocomplete="off"></textarea>
+              </div>
+            </div>
           </section>
 
           <section class="card">
@@ -278,6 +311,29 @@
                 <option value="google">Google 翻译</option>
                 <option value="bing">Bing 翻译</option>
               </select>
+            </div>
+          </section>
+
+          <section class="card">
+            <h2>系统</h2>
+            <div class="row">
+              <div class="meta">
+                <div class="name">开机自启</div>
+                <div class="hint">登录 Windows 后自动启动 PopDock，常驻系统托盘</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="autostart" />
+                <span class="track"></span>
+              </label>
+            </div>
+            <div class="row">
+              <div class="meta">
+                <div class="name">新手引导</div>
+                <div class="hint">重新查看首次使用时的三步快速上手说明</div>
+              </div>
+              <div class="update-actions">
+                <button id="open-onboarding" class="ghost" type="button">重新查看引导</button>
+              </div>
             </div>
           </section>
         </div>

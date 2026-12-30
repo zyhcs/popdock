@@ -45,13 +45,36 @@ pub struct Config {
     pub hover_animation: String,
     /// "pop" | "fade" | "slide" | "none"
     pub tooltip_animation: String,
+    /// Global hotkey for showing the bar on the current selection; "off" disables it.
+    #[serde(default = "default_hotkey")]
+    pub hotkey: String,
+    /// Process names (e.g. "idea64.exe") where the bar never appears automatically.
+    #[serde(default)]
+    pub excluded_apps: Vec<String>,
+    /// Skip automatic triggering while a fullscreen app is in the foreground.
+    #[serde(default = "default_true")]
+    pub pause_on_fullscreen: bool,
+    /// Start PopDock automatically when signing in to Windows.
+    #[serde(default)]
+    pub autostart: bool,
+    /// Whether the first-run onboarding has been completed.
+    #[serde(default)]
+    pub onboarding_done: bool,
     /// Config schema revision used for one-time migrations. Field-level
     /// default (0) so configs from older versions trigger `migrate`.
     #[serde(default)]
     pub config_rev: u32,
 }
 
-pub const CONFIG_REV: u32 = 2;
+fn default_hotkey() -> String {
+    "Ctrl+Alt+Space".into()
+}
+
+fn default_true() -> bool {
+    true
+}
+
+pub const CONFIG_REV: u32 = 3;
 
 impl Default for Config {
     fn default() -> Self {
@@ -84,6 +107,11 @@ impl Default for Config {
             bar_animation: "pop".into(),
             hover_animation: "highlight".into(),
             tooltip_animation: "pop".into(),
+            hotkey: default_hotkey(),
+            excluded_apps: Vec::new(),
+            pause_on_fullscreen: true,
+            autostart: false,
+            onboarding_done: false,
             config_rev: CONFIG_REV,
         }
     }
@@ -117,6 +145,12 @@ fn migrate(cfg: &mut Config) {
             cfg.enabled_actions.insert(pos, "pin".into());
         }
         cfg.config_rev = 2;
+    }
+    if cfg.config_rev < 3 {
+        if cfg.hotkey.trim().is_empty() {
+            cfg.hotkey = default_hotkey();
+        }
+        cfg.config_rev = 3;
     }
 }
 

@@ -16,6 +16,7 @@ export default defineConfig({
         settings: resolve(__dirname, "settings.html"),
         pin: resolve(__dirname, "pin.html"),
         history: resolve(__dirname, "history.html"),
+        onboarding: resolve(__dirname, "onboarding.html"),
       },
     },
   },

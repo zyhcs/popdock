@@ -9,6 +9,10 @@ const countEl = document.getElementById("count") as HTMLSpanElement;
 const copyBtn = document.getElementById("copy") as HTMLButtonElement;
 const closeBtn = document.getElementById("close") as HTMLButtonElement;
 const copyTip = document.getElementById("copy-tip") as HTMLSpanElement;
+const fontDecBtn = document.getElementById("font-dec") as HTMLButtonElement;
+const fontIncBtn = document.getElementById("font-inc") as HTMLButtonElement;
+const opacityBtn = document.getElementById("opacity") as HTMLButtonElement;
+const opacityTip = document.getElementById("opacity-tip") as HTMLSpanElement;
 
 const label = new URLSearchParams(location.search).get("label") ?? "";
 
@@ -20,9 +24,17 @@ interface PinConfig {
   tooltip_animation: string;
 }
 
+interface PinMeta {
+  font_size: number;
+  opacity: number;
+}
+
 const BAR_ANIMS = ["pop", "fade", "slide", "zoom", "bounce", "none"];
 const HOVER_ANIMS = ["highlight", "lift", "glow", "scale", "none"];
 const TIP_ANIMS = ["pop", "fade", "slide", "none"];
+const OPACITY_STEPS = [100, 85, 70, 55];
+const FONT_MIN = 11;
+const FONT_MAX = 22;
 
 function dlog(msg: string) {
   try {
@@ -34,6 +46,9 @@ function dlog(msg: string) {
 dlog(`pin page loaded: label=${label}`);
 let text = "";
 let copyTimer: number | undefined;
+let fontSize = 14;
+let opacity = 100;
+let editing = false;
 
 function validHex(color: string): string {
   const c = (color || "").trim();
@@ -68,6 +83,20 @@ async function applyThemeFromConfig() {
     applyConfig(cfg);
   } catch {
     applyConfig({});
+  }
+}
+
+function applyStyle(persist: boolean) {
+  const root = document.documentElement;
+  root.style.setProperty("--pin-font", `${fontSize}px`);
+  root.style.setProperty("--pin-opacity", String(opacity / 100));
+  opacityTip.textContent = `不透明度 ${opacity}%`;
+  fontDecBtn.disabled = fontSize <= FONT_MIN;
+  fontIncBtn.disabled = fontSize >= FONT_MAX;
+  if (persist) {
+    void invoke("update_pin_style", { label, fontSize, opacity }).catch((err) =>
+      dlog(`update_pin_style failed: ${String(err)}`),
+    );
   }
 }
 
@@ -115,8 +144,85 @@ copyBtn.addEventListener("click", async () => {
 
 closeBtn.addEventListener("click", close);
 
+fontDecBtn.addEventListener("click", () => {
+  if (fontSize <= FONT_MIN) return;
+  fontSize -= 1;
+  applyStyle(true);
+  window.requestAnimationFrame(() => resizeToContent());
+});
+
+fontIncBtn.addEventListener("click", () => {
+  if (fontSize >= FONT_MAX) return;
+  fontSize += 1;
+  applyStyle(true);
+  window.requestAnimationFrame(() => resizeToContent());
+});
+
+opacityBtn.addEventListener("click", () => {
+  const idx = OPACITY_STEPS.indexOf(opacity);
+  opacity = OPACITY_STEPS[(idx + 1) % OPACITY_STEPS.length];
+  applyStyle(true);
+});
+
+// --- inline editing (double click the text) --------------------------------
+
+function startEdit() {
+  if (editing || !text) return;
+  editing = true;
+  textEl.contentEditable = "true";
+  textEl.classList.add("editing");
+  textEl.focus();
+  const range = document.createRange();
+  range.selectNodeContents(textEl);
+  const sel = window.getSelection();
+  sel?.removeAllRanges();
+  sel?.addRange(range);
+}
+
+async function finishEdit(commit: boolean) {
+  if (!editing) return;
+  editing = false;
+  textEl.contentEditable = "false";
+  textEl.classList.remove("editing");
+  window.getSelection()?.removeAllRanges();
+  const raw = (textEl.innerText || textEl.textContent || "")
+    .replace(/\r\n/g, "\n")
+    .replace(/\n+$/, "");
+  if (commit && raw.trim() && raw !== text) {
+    text = raw;
+    try {
+      await invoke("update_pin_text", { label, text });
+    } catch (err) {
+      dlog(`update_pin_text failed: ${String(err)}`);
+    }
+  }
+  renderText();
+  resizeToContent();
+}
+
+textEl.addEventListener("dblclick", startEdit);
+textEl.addEventListener("blur", () => {
+  if (editing) void finishEdit(true);
+});
+textEl.addEventListener("keydown", (e) => {
+  if (!editing) return;
+  if (e.key === "Escape") {
+    e.preventDefault();
+    e.stopPropagation();
+    void finishEdit(false);
+    return;
+  }
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+    e.preventDefault();
+    e.stopPropagation();
+    void finishEdit(true);
+    return;
+  }
+  e.stopPropagation();
+});
+
 window.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") close();
+  if (e.key === "Escape" && !editing) close();
 });
 
 void listen("config-changed", () => {
@@ -145,6 +251,14 @@ async function init() {
     dlog(`get_pin_text failed: ${String(err)}`);
     text = "";
   }
+  try {
+    const meta = await invoke<PinMeta>("get_pin_meta", { label });
+    fontSize = Math.min(FONT_MAX, Math.max(FONT_MIN, Math.round(meta.font_size || 14)));
+    opacity = OPACITY_STEPS.includes(meta.opacity) ? meta.opacity : 100;
+  } catch (err) {
+    dlog(`get_pin_meta failed: ${String(err)}`);
+  }
+  applyStyle(false);
   renderText();
   resizeToContent();
 }

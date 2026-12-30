@@ -18,10 +18,25 @@
             </span>
             <span class="title-text">
               <span class="t-main">贴纸</span>
-              <span class="t-sub">始终置顶 · 拖动移动</span>
+              <span class="t-sub">置顶 · 可拖动</span>
             </span>
           </div>
           <div class="tools">
+            <button id="font-dec" class="tool txt" type="button" aria-label="缩小字号">
+              <span class="glyph">A−</span>
+              <span class="tip">缩小字号</span>
+            </button>
+            <button id="font-inc" class="tool txt" type="button" aria-label="放大字号">
+              <span class="glyph">A+</span>
+              <span class="tip">放大字号</span>
+            </button>
+            <button id="opacity" class="tool" type="button" aria-label="调整不透明度">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="8" />
+                <path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor" stroke="none" />
+              </svg>
+              <span class="tip" id="opacity-tip">不透明度 100%</span>
+            </button>
             <button id="copy" class="tool" type="button" aria-label="复制文字">
               <svg class="ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <rect x="9" y="9" width="11" height="11" rx="2.5" />
@@ -44,7 +59,7 @@
           <div id="text" class="text"></div>
         </div>
         <div class="foot">
-          <span class="foot-hint">拖动标题栏移动 · Esc 关闭</span>
+          <span class="foot-hint">拖动标题栏移动 · 双击文字编辑 · Esc 关闭</span>
           <span class="foot-count" id="count"></span>
         </div>
       </div>
