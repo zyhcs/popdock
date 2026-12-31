@@ -54,6 +54,14 @@ export interface Config {
   onboarding_done: boolean;
   /** Show the "copied, pending paste" chip and tray badge after copy / cut. */
   pending_hint: boolean;
+  /** Chip size: "standard" | "compact". */
+  chip_size: "standard" | "compact";
+  /** Chip elements — each can be hidden; hiding all leaves a status icon only. */
+  chip_show_label: boolean;
+  chip_show_chars: boolean;
+  chip_show_preview: boolean;
+  chip_show_status: boolean;
+  chip_show_close: boolean;
 }
 
 export const DEFAULT_CONFIG: Config = {
@@ -82,7 +90,7 @@ export const DEFAULT_CONFIG: Config = {
   bar_position: "auto",
   tooltip_position: "above",
   auto_check_update: true,
-  config_rev: 4,
+  config_rev: 5,
   history_enabled: true,
   history_retention_days: 30,
   history_max_entries: 1000,
@@ -100,4 +108,10 @@ export const DEFAULT_CONFIG: Config = {
   autostart: false,
   onboarding_done: false,
   pending_hint: true,
+  chip_size: "standard",
+  chip_show_label: true,
+  chip_show_chars: true,
+  chip_show_preview: true,
+  chip_show_status: true,
+  chip_show_close: true,
 };

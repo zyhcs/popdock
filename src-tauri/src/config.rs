@@ -63,6 +63,21 @@ pub struct Config {
     /// Show the "copied / pending paste" chip and tray badge after copying.
     #[serde(default = "default_true")]
     pub pending_hint: bool,
+    /// Chip size: "standard" | "compact".
+    #[serde(default = "default_chip_size")]
+    pub chip_size: String,
+    /// Chip elements — each can be hidden independently; hiding all of them
+    /// leaves a single status-coloured icon.
+    #[serde(default = "default_true")]
+    pub chip_show_label: bool,
+    #[serde(default = "default_true")]
+    pub chip_show_chars: bool,
+    #[serde(default = "default_true")]
+    pub chip_show_preview: bool,
+    #[serde(default = "default_true")]
+    pub chip_show_status: bool,
+    #[serde(default = "default_true")]
+    pub chip_show_close: bool,
     /// Config schema revision used for one-time migrations. Field-level
     /// default (0) so configs from older versions trigger `migrate`.
     #[serde(default)]
@@ -73,11 +88,15 @@ fn default_hotkey() -> String {
     "Ctrl+Alt+Space".into()
 }
 
+fn default_chip_size() -> String {
+    "standard".into()
+}
+
 fn default_true() -> bool {
     true
 }
 
-pub const CONFIG_REV: u32 = 4;
+pub const CONFIG_REV: u32 = 5;
 
 impl Default for Config {
     fn default() -> Self {
@@ -116,6 +135,12 @@ impl Default for Config {
             autostart: false,
             onboarding_done: false,
             pending_hint: true,
+            chip_size: default_chip_size(),
+            chip_show_label: true,
+            chip_show_chars: true,
+            chip_show_preview: true,
+            chip_show_status: true,
+            chip_show_close: true,
             config_rev: CONFIG_REV,
         }
     }
@@ -160,6 +185,14 @@ fn migrate(cfg: &mut Config) {
         // v0.9.0 added `pending_hint` (serde default = true); nothing to fix up.
         cfg.config_rev = 4;
     }
+    if cfg.config_rev < 5 {
+        // v0.10.0 made the copied chip's size and contents configurable;
+        // serde defaults keep every element visible ("standard").
+        if cfg.chip_size != "compact" {
+            cfg.chip_size = default_chip_size();
+        }
+        cfg.config_rev = 5;
+    }
 }
 
 pub fn save(app: &AppHandle, cfg: &Config) -> Result<(), String> {
@@ -181,7 +214,7 @@ mod tests {
         let mut cfg: Config = serde_json::from_str(json).unwrap();
         migrate(&mut cfg);
         assert!(cfg.pending_hint, "pending_hint should default to true");
-        assert_eq!(cfg.config_rev, 4);
+        assert_eq!(cfg.config_rev, CONFIG_REV);
         assert_eq!(cfg.hotkey, "Alt+Q");
     }
 
@@ -190,5 +223,25 @@ mod tests {
         let json = r#"{"pending_hint":false}"#;
         let cfg: Config = serde_json::from_str(json).unwrap();
         assert!(!cfg.pending_hint);
+    }
+
+    #[test]
+    fn rev4_config_gets_full_chip_by_default() {
+        let json = r#"{"config_rev":4,"pending_hint":true}"#;
+        let mut cfg: Config = serde_json::from_str(json).unwrap();
+        migrate(&mut cfg);
+        assert_eq!(cfg.config_rev, 5);
+        assert_eq!(cfg.chip_size, "standard");
+        assert!(cfg.chip_show_label && cfg.chip_show_chars && cfg.chip_show_preview);
+        assert!(cfg.chip_show_status && cfg.chip_show_close);
+    }
+
+    #[test]
+    fn chip_options_round_trip() {
+        let json = r#"{"config_rev":5,"chip_size":"compact","chip_show_label":false,"chip_show_chars":false,"chip_show_preview":false,"chip_show_status":false,"chip_show_close":false}"#;
+        let mut cfg: Config = serde_json::from_str(json).unwrap();
+        migrate(&mut cfg);
+        assert_eq!(cfg.chip_size, "compact");
+        assert!(!cfg.chip_show_label && !cfg.chip_show_preview && !cfg.chip_show_close);
     }
 }

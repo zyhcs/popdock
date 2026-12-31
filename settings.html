@@ -263,6 +263,25 @@
                 <span class="track"></span>
               </label>
             </div>
+            <div class="row stack">
+              <div class="meta">
+                <div class="name">胶囊外观与内容</div>
+                <div class="hint">按需保留胶囊上显示的信息，默认全部显示即最长样式；全部关闭时只显示一个随状态变色的图标（点击图标仍可重新复制）</div>
+              </div>
+              <div class="chip-opts" id="chip-options">
+                <div class="segmented" id="chip-size-seg" role="radiogroup" aria-label="胶囊尺寸">
+                  <button type="button" data-value="standard">标准</button>
+                  <button type="button" data-value="compact">紧凑</button>
+                </div>
+                <div class="checks">
+                  <label class="check"><input type="checkbox" id="chip-show-label" /><span>动作文字</span></label>
+                  <label class="check"><input type="checkbox" id="chip-show-chars" /><span>字数</span></label>
+                  <label class="check"><input type="checkbox" id="chip-show-preview" /><span>内容预览</span></label>
+                  <label class="check"><input type="checkbox" id="chip-show-status" /><span>状态徽章</span></label>
+                  <label class="check"><input type="checkbox" id="chip-show-close" /><span>关闭按钮</span></label>
+                </div>
+              </div>
+            </div>
             <div class="row">
               <div class="meta">
                 <div class="name">快捷键呼出</div>

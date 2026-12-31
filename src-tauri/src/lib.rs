@@ -94,6 +94,8 @@ pub struct PendingView {
 const PENDING_TIMEOUT: Duration = Duration::from_secs(600);
 const COPIED_W: f64 = 392.0;
 const COPIED_H: f64 = 60.0;
+/// Transparent shadow margin around the chip (8px on each side).
+const COPIED_PAD_W: f64 = 16.0;
 
 static SETUP_DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -117,6 +119,18 @@ fn save_config(app: AppHandle, state: State<'_, AppState>, config: Config) -> Re
         state.pending_gen.fetch_add(1, Ordering::SeqCst);
         if had {
             hide_copied_chip(&app);
+            refresh_tray_pending(&app);
+        }
+    } else {
+        // Re-render the chip with the (possibly changed) size / content options.
+        let view = state
+            .pending
+            .lock()
+            .unwrap()
+            .as_ref()
+            .map(|p| pending_view("pending", p));
+        if let Some(view) = view {
+            update_copied_chip(&app, &view);
         }
     }
     refresh_tray_menu(&app);
@@ -252,6 +266,108 @@ fn pending_view(state: &str, cur: &PendingClip) -> PendingView {
     }
 }
 
+/// Visible elements of the copied chip, mirroring the settings switches.
+#[derive(Clone, Copy, Debug)]
+struct ChipLayout {
+    compact: bool,
+    show_label: bool,
+    show_chars: bool,
+    show_preview: bool,
+    show_status: bool,
+    show_close: bool,
+}
+
+impl ChipLayout {
+    fn from_config(cfg: &Config) -> Self {
+        Self {
+            compact: cfg.chip_size == "compact",
+            show_label: cfg.chip_show_label,
+            show_chars: cfg.chip_show_chars,
+            show_preview: cfg.chip_show_preview,
+            show_status: cfg.chip_show_status,
+            show_close: cfg.chip_show_close,
+        }
+    }
+
+    fn has_text(&self) -> bool {
+        self.show_label || self.show_chars || self.show_preview || self.show_status
+    }
+}
+
+/// Status badge texts; kept in sync with `STATUS_TEXT` in src/copied.ts.
+fn chip_status_text(state: &str) -> &'static str {
+    match state {
+        "repeat" => "已在剪贴板 · 尚未粘贴",
+        "recopied" => "已重新复制 · 待粘贴",
+        "pasted" => "已粘贴 ✓",
+        "replaced" => "剪贴板已更新",
+        "timeout" => "提示已超时",
+        _ => "待粘贴",
+    }
+}
+
+/// Rough rendered width of a single-line string in CSS pixels.
+fn chip_text_px(s: &str, font: f64) -> f64 {
+    s.chars()
+        .map(|c| match c {
+            ' ' => font * 0.3,
+            '·' | '…' | '✓' => font * 0.75,
+            c if c.is_ascii() => font * 0.58,
+            _ => font,
+        })
+        .sum()
+}
+
+/// Window size (logical px) for the chip in a given state, honouring the
+/// "size" and "show …" options. The full default chip measures 392×60 — the
+/// widest it gets; hiding every element collapses it to a single icon.
+fn copied_chip_size(cfg: &Config, view: &PendingView) -> (f64, f64) {
+    let l = ChipLayout::from_config(cfg);
+    let compact = l.compact;
+    let h = if compact { 52.0 } else { 60.0 };
+    let font = if compact { 11.5 } else { 12.5 };
+    let gap = if compact { 6.0 } else { 7.0 };
+    let pad_l = if compact { 11.0 } else { 13.0 };
+    let pad_r = if compact { 7.0 } else { 8.0 };
+    let icon = if compact { 16.0 } else { 18.0 };
+    let close = if compact { 18.0 } else { 20.0 };
+    let max_w = if compact { 344.0 } else { COPIED_W };
+
+    if !l.has_text() {
+        // Minimal form: just the status-coloured icon, optionally with a ×.
+        if l.show_close {
+            let w = COPIED_PAD_W + pad_l + icon + gap + close + pad_r;
+            return (w, h);
+        }
+        return (h, h);
+    }
+
+    let mut items: Vec<f64> = vec![icon];
+    if l.show_label {
+        items.push(chip_text_px("已复制", font) + 1.0);
+    }
+    if l.show_chars {
+        items.push(chip_text_px("99999 字", font));
+    }
+    if l.show_preview && view.state != "replaced" && view.state != "timeout" {
+        let text = format!("「{}」", view.preview);
+        let max_preview = if compact { 112.0 } else { 134.0 };
+        items.push(chip_text_px(&text, font).min(max_preview));
+    }
+    if l.show_status {
+        let sfont = if compact { 10.5 } else { 11.5 };
+        // badge padding 8+8, 6px dot + 5px gap
+        items.push(27.0 + chip_text_px(chip_status_text(&view.state), sfont));
+    }
+    if l.show_close {
+        items.push(close);
+    }
+    let gaps = gap * (items.len().saturating_sub(1)) as f64;
+    let used: f64 = items.iter().sum();
+    let w = (COPIED_PAD_W + pad_l + pad_r + used + gaps + 4.0).min(max_w);
+    (w.ceil(), h)
+}
+
 fn clipboard_text_matches(expected: &str) -> bool {
     arboard::Clipboard::new()
         .ok()
@@ -270,20 +386,46 @@ fn hide_copied_chip(app: &AppHandle) {
 
 /// Show the chip at the bottom-right of the monitor where the cursor is.
 fn show_copied_chip(app: &AppHandle, view: &PendingView) {
+    show_copied_chip_impl(app, view, true);
+}
+
+/// Update an already visible chip, keeping its current right / bottom edge so
+/// it does not jump to another monitor while showing a state change.
+fn update_copied_chip(app: &AppHandle, view: &PendingView) {
+    show_copied_chip_impl(app, view, false);
+}
+
+fn show_copied_chip_impl(app: &AppHandle, view: &PendingView, anchor_cursor: bool) {
     let Some(w) = app.get_webview_window("copied") else {
         log::log("copied window missing");
         return;
     };
     let _ = app.emit_to("copied", "pending-state", view.clone());
+    let (lw, lh) = {
+        let st = app.state::<AppState>();
+        let cfg = st.config.lock().unwrap().clone();
+        copied_chip_size(&cfg, view)
+    };
     let scale = w.scale_factor().unwrap_or(1.0);
-    let cw = (COPIED_W * scale).round() as i32;
-    let ch = (COPIED_H * scale).round() as i32;
-    let (cx, cy) = win::cursor_pos();
-    let work = win::work_area_for_point(cx, cy);
-    let margin_r = (12.0 * scale).round() as i32;
-    let margin_b = (10.0 * scale).round() as i32;
-    let x = (work.right - cw - margin_r).max(work.left);
-    let y = (work.bottom - ch - margin_b).max(work.top);
+    let cw = (lw * scale).round() as i32;
+    let ch = (lh * scale).round() as i32;
+    let mut anchored = false;
+    let (mut x, mut y) = (0i32, 0i32);
+    if !anchor_cursor {
+        if let (Ok(pos), Ok(size)) = (w.outer_position(), w.outer_size()) {
+            x = pos.x + size.width as i32 - cw;
+            y = pos.y + size.height as i32 - ch;
+            anchored = true;
+        }
+    }
+    if !anchored {
+        let (cx, cy) = win::cursor_pos();
+        let work = win::work_area_for_point(cx, cy);
+        let margin_r = (12.0 * scale).round() as i32;
+        let margin_b = (10.0 * scale).round() as i32;
+        x = (work.right - cw - margin_r).max(work.left);
+        y = (work.bottom - ch - margin_b).max(work.top);
+    }
     if let Ok(h) = w.hwnd() {
         let hwnd = h.0 as win::HWND;
         win::make_bar_window(hwnd);
@@ -406,7 +548,7 @@ pub(crate) fn on_paste_detected(app: &AppHandle) {
         log::log(format!("pending clipboard pasted: {} chars", cur.chars));
         (view, gen)
     };
-    let _ = app.emit_to("copied", "pending-state", view);
+    update_copied_chip(app, &view);
     refresh_tray_pending(app);
     hide_copied_chip_after(app, 900, gen);
 }
@@ -452,7 +594,7 @@ fn start_pending_watcher(app: AppHandle) {
                 cur.chars
             ));
             let view = pending_view(state, &cur);
-            let _ = app.emit_to("copied", "pending-state", view);
+            update_copied_chip(&app, &view);
             refresh_tray_pending(&app);
             hide_copied_chip_after(&app, if state == "replaced" { 1100 } else { 500 }, gen);
         });
@@ -1600,4 +1742,69 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running PopDock");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn view(state: &str, preview: &str) -> PendingView {
+        PendingView {
+            state: state.into(),
+            kind: "copy".into(),
+            chars: 170,
+            preview: preview.into(),
+        }
+    }
+
+    #[test]
+    fn full_chip_keeps_current_max_width() {
+        let cfg = Config::default();
+        let (w, h) = copied_chip_size(&cfg, &view("pending", "opDock 0.9.0 x64…"));
+        assert_eq!(h, 60.0);
+        assert_eq!(w, 392.0);
+        // A longer status message never grows past the current maximum.
+        let (w2, _) = copied_chip_size(&cfg, &view("repeat", "opDock 0.9.0 x64…"));
+        assert!(w2 <= 392.0);
+        // Short previews shrink the chip a little.
+        let (w3, _) = copied_chip_size(&cfg, &view("pending", "hi"));
+        assert!(w3 < 392.0 && w3 > 200.0);
+    }
+
+    #[test]
+    fn hiding_every_element_leaves_square_icon_chip() {
+        let mut cfg = Config::default();
+        cfg.chip_show_label = false;
+        cfg.chip_show_chars = false;
+        cfg.chip_show_preview = false;
+        cfg.chip_show_status = false;
+        cfg.chip_show_close = false;
+        let (w, h) = copied_chip_size(&cfg, &view("pending", "abc"));
+        assert_eq!((w, h), (60.0, 60.0));
+        cfg.chip_size = "compact".into();
+        let (w, h) = copied_chip_size(&cfg, &view("pasted", "abc"));
+        assert_eq!((w, h), (52.0, 52.0));
+    }
+
+    #[test]
+    fn icon_with_close_is_a_small_pill() {
+        let mut cfg = Config::default();
+        cfg.chip_show_label = false;
+        cfg.chip_show_chars = false;
+        cfg.chip_show_preview = false;
+        cfg.chip_show_status = false;
+        let (w, h) = copied_chip_size(&cfg, &view("pending", ""));
+        assert_eq!(h, 60.0);
+        assert_eq!(w, 82.0);
+    }
+
+    #[test]
+    fn compact_is_smaller_than_standard() {
+        let mut cfg = Config::default();
+        let (w1, h1) = copied_chip_size(&cfg, &view("pending", "opDock 0.9.0 x64…"));
+        cfg.chip_size = "compact".into();
+        let (w2, h2) = copied_chip_size(&cfg, &view("pending", "opDock 0.9.0 x64…"));
+        assert_eq!(h2, 52.0);
+        assert!(h2 < h1 && w2 < w1);
+    }
 }

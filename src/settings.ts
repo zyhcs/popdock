@@ -22,6 +22,13 @@ const pauseFullscreen = $<HTMLInputElement>("pause-fullscreen");
 const excludedApps = $<HTMLTextAreaElement>("excluded-apps");
 const autostartToggle = $<HTMLInputElement>("autostart");
 const pendingHintToggle = $<HTMLInputElement>("pending-hint");
+const chipOptions = $<HTMLDivElement>("chip-options");
+const chipSizeSeg = $<HTMLDivElement>("chip-size-seg");
+const chipShowLabel = $<HTMLInputElement>("chip-show-label");
+const chipShowChars = $<HTMLInputElement>("chip-show-chars");
+const chipShowPreview = $<HTMLInputElement>("chip-show-preview");
+const chipShowStatus = $<HTMLInputElement>("chip-show-status");
+const chipShowClose = $<HTMLInputElement>("chip-show-close");
 const onboardingBtn = $<HTMLButtonElement>("open-onboarding");
 const actionsEl = $<HTMLDivElement>("actions");
 const statusEl = $<HTMLSpanElement>("status");
@@ -207,6 +214,13 @@ function renderGeneralExtras() {
   excludedApps.value = (config.excluded_apps || []).join("\n");
   autostartToggle.checked = !!config.autostart;
   pendingHintToggle.checked = config.pending_hint !== false;
+  setSeg(chipSizeSeg, config.chip_size === "compact" ? "compact" : "standard");
+  chipShowLabel.checked = config.chip_show_label !== false;
+  chipShowChars.checked = config.chip_show_chars !== false;
+  chipShowPreview.checked = config.chip_show_preview !== false;
+  chipShowStatus.checked = config.chip_show_status !== false;
+  chipShowClose.checked = config.chip_show_close !== false;
+  chipOptions.classList.toggle("disabled", config.pending_hint === false);
 }
 
 function iconNode(def: ActionDef): HTMLDivElement {
@@ -558,8 +572,33 @@ autostartToggle.addEventListener("change", () => {
 
 pendingHintToggle.addEventListener("change", () => {
   config.pending_hint = pendingHintToggle.checked;
+  chipOptions.classList.toggle("disabled", !pendingHintToggle.checked);
   markDirty();
 });
+
+chipSizeSeg.addEventListener("click", (e) => {
+  const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-value]");
+  if (!btn) return;
+  config.chip_size = btn.dataset.value === "compact" ? "compact" : "standard";
+  setSeg(chipSizeSeg, config.chip_size);
+  markDirty();
+});
+
+const chipToggles: Array<
+  [HTMLInputElement, "chip_show_label" | "chip_show_chars" | "chip_show_preview" | "chip_show_status" | "chip_show_close"]
+> = [
+  [chipShowLabel, "chip_show_label"],
+  [chipShowChars, "chip_show_chars"],
+  [chipShowPreview, "chip_show_preview"],
+  [chipShowStatus, "chip_show_status"],
+  [chipShowClose, "chip_show_close"],
+];
+for (const [el, key] of chipToggles) {
+  el.addEventListener("change", () => {
+    config[key] = el.checked;
+    markDirty();
+  });
+}
 
 onboardingBtn.addEventListener("click", () => {
   void invoke("open_onboarding").catch(() => {});
