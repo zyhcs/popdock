@@ -1415,6 +1415,14 @@ pub fn run() {
     });
 
     tauri::Builder::default()
+        // Single instance must be the first plugin registered: any further
+        // launch only hands its args over and exits immediately, so
+        // double-clicking the shortcut or tray icon never spawns duplicate
+        // tray icons / background processes.
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            log::log("second instance launched — focusing existing settings window");
+            open_settings(app);
+        }))
         .setup(|app| {
             log::log("setup: enter");
             let handle = app.handle().clone();
