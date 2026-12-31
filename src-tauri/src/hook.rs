@@ -59,6 +59,7 @@ enum HookMsg {
     Up(i32, i32),
     Hotkey(u32),
     NavKey(u32),
+    Paste,
 }
 
 const MOD_ALT: u32 = 0x0001;
@@ -168,30 +169,48 @@ unsafe extern "system" fn mouse_proc(
     win::CallNextHookEx(0, code, wparam, lparam)
 }
 
+/// Ctrl+V / Ctrl+Shift+V / Shift+Insert — any of these means the clipboard
+/// text is being pasted somewhere.
+fn is_paste_gesture(vk: u32) -> bool {
+    let ctrl = (unsafe { win::GetAsyncKeyState(win::VK_CONTROL as i32) } as u16) & 0x8000 != 0;
+    let shift = (unsafe { win::GetAsyncKeyState(win::VK_SHIFT as i32) } as u16) & 0x8000 != 0;
+    (vk == win::VK_V as u32 && ctrl) || (vk == 0x2D && shift)
+}
+
 unsafe extern "system" fn keyboard_proc(
     code: i32,
     wparam: win::WPARAM,
     lparam: win::LPARAM,
 ) -> win::LRESULT {
-    if code >= 0 && lparam != 0 && KB_NAV.load(Ordering::SeqCst) {
+    if code >= 0 && lparam != 0 {
         let info = &*(lparam as *const win::KBDLLHOOKSTRUCT);
         let vk = info.vkCode;
         let w = wparam as u32;
         let is_down = w == win::WM_KEYDOWN || w == win::WM_SYSKEYDOWN;
         let is_up = w == win::WM_KEYUP || w == win::WM_SYSKEYUP;
-        // Left / Right / Up / Down / Enter / Esc
-        let handled = matches!(vk, 0x25 | 0x27 | 0x26 | 0x28 | 0x0D | 0x1B);
-        if is_down {
-            if handled {
-                if let Some(tx) = TX.get() {
-                    let _ = tx.send(HookMsg::NavKey(vk));
+
+        // Report paste gestures so the "pending clipboard" chip can clear itself.
+        if is_down && is_paste_gesture(vk) {
+            if let Some(tx) = TX.get() {
+                let _ = tx.send(HookMsg::Paste);
+            }
+        }
+
+        if KB_NAV.load(Ordering::SeqCst) {
+            // Left / Right / Up / Down / Enter / Esc
+            let handled = matches!(vk, 0x25 | 0x27 | 0x26 | 0x28 | 0x0D | 0x1B);
+            if is_down {
+                if handled {
+                    if let Some(tx) = TX.get() {
+                        let _ = tx.send(HookMsg::NavKey(vk));
+                    }
+                    return 1;
                 }
+                // Any other key leaves keyboard navigation mode and is passed through.
+                KB_NAV.store(false, Ordering::SeqCst);
+            } else if is_up && handled {
                 return 1;
             }
-            // Any other key leaves keyboard navigation mode and is passed through.
-            KB_NAV.store(false, Ordering::SeqCst);
-        } else if is_up && handled {
-            return 1;
         }
     }
     win::CallNextHookEx(0, code, wparam, lparam)
@@ -376,6 +395,9 @@ fn worker(app: AppHandle, shared: Arc<Shared>, rx: mpsc::Receiver<HookMsg>) {
                 }
                 HookMsg::NavKey(vk) => {
                     let _ = app.emit_to("bar", "kb-nav", vk);
+                }
+                HookMsg::Paste => {
+                    crate::on_paste_detected(&app);
                 }
                 HookMsg::Down(x, y) => {
                     let visible = shared.visible.load(Ordering::SeqCst);

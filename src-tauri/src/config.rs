@@ -60,6 +60,9 @@ pub struct Config {
     /// Whether the first-run onboarding has been completed.
     #[serde(default)]
     pub onboarding_done: bool,
+    /// Show the "copied / pending paste" chip and tray badge after copying.
+    #[serde(default = "default_true")]
+    pub pending_hint: bool,
     /// Config schema revision used for one-time migrations. Field-level
     /// default (0) so configs from older versions trigger `migrate`.
     #[serde(default)]
@@ -74,7 +77,7 @@ fn default_true() -> bool {
     true
 }
 
-pub const CONFIG_REV: u32 = 3;
+pub const CONFIG_REV: u32 = 4;
 
 impl Default for Config {
     fn default() -> Self {
@@ -112,6 +115,7 @@ impl Default for Config {
             pause_on_fullscreen: true,
             autostart: false,
             onboarding_done: false,
+            pending_hint: true,
             config_rev: CONFIG_REV,
         }
     }
@@ -152,6 +156,10 @@ fn migrate(cfg: &mut Config) {
         }
         cfg.config_rev = 3;
     }
+    if cfg.config_rev < 4 {
+        // v0.9.0 added `pending_hint` (serde default = true); nothing to fix up.
+        cfg.config_rev = 4;
+    }
 }
 
 pub fn save(app: &AppHandle, cfg: &Config) -> Result<(), String> {
@@ -161,4 +169,26 @@ pub fn save(app: &AppHandle, cfg: &Config) -> Result<(), String> {
     }
     let data = serde_json::to_string_pretty(cfg).map_err(|e| e.to_string())?;
     std::fs::write(path, data).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn old_config_gets_pending_hint_and_rev4() {
+        let json = r#"{"theme":"dark","config_rev":3,"hotkey":"Alt+Q"}"#;
+        let mut cfg: Config = serde_json::from_str(json).unwrap();
+        migrate(&mut cfg);
+        assert!(cfg.pending_hint, "pending_hint should default to true");
+        assert_eq!(cfg.config_rev, 4);
+        assert_eq!(cfg.hotkey, "Alt+Q");
+    }
+
+    #[test]
+    fn pending_hint_can_be_disabled_explicitly() {
+        let json = r#"{"pending_hint":false}"#;
+        let cfg: Config = serde_json::from_str(json).unwrap();
+        assert!(!cfg.pending_hint);
+    }
 }

@@ -4,9 +4,9 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>PopDock — 选中文字，即刻唤出动作栏</title>
-  <meta name="description" content="PopDock 是一款面向 Windows 的划词增强工具：在任意应用里划选或双击选中文字，鼠标旁立刻浮现毛玻璃动作栏，复制、贴到屏幕、搜索、翻译、朗读、文本整理与字数统计一步完成。支持快捷键呼出与键盘操作、置顶贴纸、页签式设置、外观定制、操作历史与应用内更新。" />
+  <meta name="description" content="PopDock 是一款面向 Windows 的划词增强工具：在任意应用里划选或双击选中文字，鼠标旁立刻浮现毛玻璃动作栏，复制、贴到屏幕、搜索、翻译、朗读、文本整理与字数统计一步完成。支持快捷键呼出与键盘操作、置顶贴纸、复制后待粘贴提示、页签式设置、外观定制、操作历史与应用内更新。" />
   <meta property="og:title" content="PopDock — 选中文字，即刻唤出动作栏" />
-  <meta property="og:description" content="Windows 划词增强工具：划选文字，鼠标旁浮现毛玻璃动作栏。内置 13 个动作，可自由定制外观，支持快捷键呼出、置顶贴纸、历史记录、开机自启与应用内更新。" />
+  <meta property="og:description" content="Windows 划词增强工具：划选文字，鼠标旁浮现毛玻璃动作栏。内置 13 个动作，可自由定制外观，支持快捷键呼出、置顶贴纸、待粘贴提示、历史记录、开机自启与应用内更新。" />
   <meta property="og:image" content="assets/screenshot-bar.png" />
   <meta name="theme-color" content="#09090b" />
   <link rel="icon" type="image/png" href="assets/logo.png" />
@@ -609,7 +609,7 @@
       <div class="wrap">
         <div class="hero-grid">
           <div class="hero-copy">
-            <span class="pill"><span class="ver">v0.8.0</span>Windows 10 / 11 · 免费开源</span>
+            <span class="pill"><span class="ver">v0.9.0</span>Windows 10 / 11 · 免费开源</span>
             <h1>选中文字，<br /><span class="grad-text">即刻唤出动作栏。</span></h1>
             <p class="hero-lead">PopDock 常驻系统托盘。在任意应用里划选或双击选中一段文字，鼠标旁立刻浮现一条毛玻璃质感的悬浮动作栏：复制、贴到屏幕、搜索、翻译、朗读、整理文本、字数统计……一步完成，而且不抢焦点。</p>
             <div class="hero-cta">
@@ -718,6 +718,11 @@
             <div class="fic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></div>
             <h3>贴到屏幕</h3>
             <p>把选中的文字钉成置顶毛玻璃贴纸：跟随主题与强调色，可拖动、双击就地编辑、一键调节字号与不透明度；内容与位置重启后自动恢复，跨窗口随时对照。</p>
+          </article>
+          <article class="feat reveal">
+            <div class="fic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2.5 2.5 0 0 1 2.5-2.5H16"/></svg></div>
+            <h3>复制后待粘贴提示</h3>
+            <p>点「复制」或「剪切」后，右下角出现一枚待粘贴胶囊，托盘图标同步带上绿色小圆点：在任意程序里粘贴后显示「已粘贴 ✓」并淡出，剪贴板被替换时提示「剪贴板已更新」；若中途被打断又重复复制同一段文字，它会轻跳提醒「已在剪贴板 · 尚未粘贴」。</p>
           </article>
           <article class="feat reveal">
             <div class="fic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></svg></div>
@@ -933,8 +938,8 @@
             <figcaption>外观页签：六套预设方案一键套用，图标 / 字号 / 边距 / 强调色与出现、悬停、气泡动画逐项可调；预览区自动循环演示。</figcaption>
           </figure>
           <figure class="shot-panel" data-panel="general" hidden>
-            <img src="assets/screenshot-general.png" width="1000" height="892" alt="PopDock 设置页「通用」页签：动作栏位置、提示气泡位置、触发方式、触发延迟、文本上限与服务设置" loading="lazy" />
-            <figcaption>通用页签：动作栏位置、提示气泡位置、划选 / 双击触发、触发延迟、文本上限与搜索引擎、翻译服务。</figcaption>
+            <img src="assets/screenshot-general.png" width="1000" height="912" alt="PopDock 设置页「通用」页签：复制后提示待粘贴、快捷键呼出、全屏时自动暂停、排除的应用与服务设置" loading="lazy" />
+            <figcaption>通用页签：复制后待粘贴提示、快捷键呼出、全屏自动暂停、排除的应用，以及文本上限、搜索引擎与翻译服务。</figcaption>
           </figure>
           <figure class="shot-panel" data-panel="actions" hidden>
             <img src="assets/screenshot-actions.png" width="1000" height="892" alt="PopDock 设置页「动作栏」页签：拖动动作左侧手柄调整顺序，显示跟随浮标与插入线" loading="lazy" />
@@ -1037,12 +1042,12 @@
               <div class="dl-file">
                 <div class="ext">EXE</div>
                 <div>
-                  <div class="fname">PopDock_0.8.0_x64-setup.exe</div>
+                  <div class="fname">PopDock_0.9.0_x64-setup.exe</div>
                   <div class="fmeta">NSIS 安装包 · 约 1.4 MB · Windows 10 / 11 x64</div>
                 </div>
               </div>
               <div class="dl-actions">
-                <a id="setup-link" class="btn btn-primary" href="https://github.com/zyhcs/popdock/releases/download/v0.8.0/PopDock_0.8.0_x64-setup.exe">
+                <a id="setup-link" class="btn btn-primary" href="https://github.com/zyhcs/popdock/releases/download/v0.9.0/PopDock_0.9.0_x64-setup.exe">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                   下载安装包
                 </a>
@@ -1082,6 +1087,10 @@
           <details>
             <summary>需要联网吗？数据保存在哪里？<span class="plus" aria-hidden="true"></span></summary>
             <div class="faq-body">日常使用不需要联网。配置保存在 <code>%APPDATA%\com.zyhcs.popdock\config.json</code>，贴纸内容与位置保存在同目录的 <code>pins.json</code>，历史记录默认保存在安装目录下的 <code>history\history.json</code>，都是本机明文文件，不会上传。只有在你使用搜索、翻译、打开链接，或检查更新时才会访问网络。</div>
+          </details>
+          <details>
+            <summary>复制之后怎么知道内容还在剪贴板里、还没粘贴？<span class="plus" aria-hidden="true"></span></summary>
+            <div class="faq-body">点动作栏的「复制」或「剪切」后，屏幕右下角会浮现一枚待粘贴胶囊：显示已复制 / 已剪切、字数与内容预览，托盘图标也会带上绿色小圆点，悬停显示「已复制 N 字 · 尚未粘贴」。在任意程序里按 <code>Ctrl+V</code>（或 <code>Shift+Insert</code>）粘贴后，胶囊变为「已粘贴 ✓」并淡出；剪贴板被其他内容替换时提示「剪贴板已更新」并收起；10 分钟没有粘贴会自动淡出。若中途被打断后又选中同一段文字点「复制」，胶囊会轻跳提醒「已在剪贴板 · 尚未粘贴」。点击胶囊可重新复制，点 <code>×</code> 关闭；不喜欢可在设置页「通用 → 复制后提示待粘贴」关掉。注意系统无法感知右键菜单或鼠标中键粘贴，这类粘贴后胶囊会在剪贴板变化或超时后消失。</div>
           </details>
           <details>
             <summary>可以用快捷键呼出动作栏吗？<span class="plus" aria-hidden="true"></span></summary>
@@ -1136,7 +1145,7 @@
       "use strict";
 
       /* ---------- download links & nav state ---------- */
-      var latest = "https://github.com/zyhcs/popdock/releases/download/v0.8.0/PopDock_0.8.0_x64-setup.exe";
+      var latest = "https://github.com/zyhcs/popdock/releases/download/v0.9.0/PopDock_0.9.0_x64-setup.exe";
       var dl = document.getElementById("download-link");
       var setup = document.getElementById("setup-link");
       if (dl) dl.href = latest;

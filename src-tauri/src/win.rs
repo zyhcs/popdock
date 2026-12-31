@@ -335,6 +335,12 @@ pub fn work_area_for_point(x: i32, y: i32) -> RECT {
     }
 }
 
+/// Current clipboard sequence number; changes whenever clipboard content is
+/// replaced (including PopDock's own selection capture + restore).
+pub fn clipboard_seq() -> u32 {
+    unsafe { GetClipboardSequenceNumber() }
+}
+
 /// Normalise a user-supplied process name for exclusion matching:
 /// strip any path, quotes, `.exe` suffix and lowercase it.
 pub fn normalize_app_name(name: &str) -> String {

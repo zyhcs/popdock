@@ -1,0 +1,234 @@
+:root {
+  color-scheme: dark;
+  --chip-bg: rgba(24, 24, 32, 0.96);
+  --chip-border: rgba(255, 255, 255, 0.11);
+  --chip-shadow: 0 6px 16px rgba(0, 0, 0, 0.42), 0 1px 3px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --fg: #f2f2f7;
+  --fg-dim: rgba(242, 242, 247, 0.56);
+  --hover: rgba(255, 255, 255, 0.1);
+  --accent: #8b93ff;
+  --ok: #4ade80;
+  --chip-ok-bg: rgba(74, 222, 128, 0.16);
+  --chip-accent-bg: rgba(139, 147, 255, 0.18);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --chip-bg: rgba(255, 255, 255, 0.97);
+  --chip-border: rgba(15, 23, 42, 0.1);
+  --chip-shadow: 0 6px 16px rgba(15, 23, 42, 0.16), 0 1px 3px rgba(15, 23, 42, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --fg: #1c1c1e;
+  --fg-dim: rgba(28, 28, 30, 0.56);
+  --hover: rgba(0, 0, 0, 0.06);
+  --accent: #5b63f0;
+  --ok: #16a34a;
+  --chip-ok-bg: rgba(22, 163, 74, 0.12);
+  --chip-accent-bg: rgba(91, 99, 240, 0.12);
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+body {
+  font-family: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "PingFang SC",
+    system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Transparent margin so the soft drop shadow is not clipped by the window. */
+#wrap {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 8px;
+}
+
+.chip {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  height: 100%;
+  padding: 0 8px 0 13px;
+  border-radius: 14px;
+  background: var(--chip-bg);
+  border: 1px solid var(--chip-border);
+  box-shadow: var(--chip-shadow);
+  color: var(--fg);
+  font-size: 12.5px;
+  line-height: 1;
+  cursor: pointer;
+  backdrop-filter: blur(24px) saturate(1.6);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.chip:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--chip-border));
+}
+
+.ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--accent);
+  transition: color 160ms ease;
+}
+
+.ic svg {
+  width: 16px;
+  height: 16px;
+}
+
+.label {
+  flex: none;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+
+.chars {
+  flex: none;
+  color: var(--fg-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.preview {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--fg-dim);
+}
+
+.preview[hidden] {
+  display: none;
+}
+
+.status {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  margin-left: auto;
+  border-radius: 999px;
+  background: var(--chip-accent-bg);
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background 160ms ease, color 160ms ease;
+}
+
+.status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 22%, transparent);
+}
+
+/* Repeated copy: gently pulse to say "already in the clipboard". */
+.chip[data-state="repeat"],
+.chip[data-state="recopied"] {
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--chip-border));
+  animation: chip-pulse 620ms ease-in-out 2;
+}
+
+.chip[data-state="repeat"] .status,
+.chip[data-state="recopied"] .status {
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
+/* Pasted: the text left the clipboard. */
+.chip[data-state="pasted"] .ic,
+.chip[data-state="pasted"] .status {
+  color: var(--ok);
+}
+
+.chip[data-state="pasted"] .status {
+  background: var(--chip-ok-bg);
+}
+
+/* Clipboard replaced or hint expired: calm, dim, about to fade. */
+.chip[data-state="replaced"],
+.chip[data-state="timeout"] {
+  cursor: default;
+  opacity: 0.82;
+}
+
+.chip[data-state="replaced"] .status,
+.chip[data-state="timeout"] .status {
+  background: var(--hover);
+  color: var(--fg-dim);
+}
+
+.chip[data-state="replaced"] .status::before,
+.chip[data-state="timeout"] .status::before {
+  box-shadow: none;
+}
+
+.x {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--fg-dim);
+  cursor: pointer;
+  opacity: 0.7;
+  transition: opacity 120ms ease, background 120ms ease, color 120ms ease;
+}
+
+.x svg {
+  width: 11px;
+  height: 11px;
+}
+
+.x:hover {
+  opacity: 1;
+  color: var(--fg);
+  background: var(--hover);
+}
+
+@keyframes chip-pulse {
+  0%,
+  100% {
+    box-shadow: var(--chip-shadow);
+  }
+  50% {
+    box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--accent) 70%, transparent),
+      0 0 16px color-mix(in srgb, var(--accent) 45%, transparent), var(--chip-shadow);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chip {
+    animation: none !important;
+    transition: none;
+  }
+}

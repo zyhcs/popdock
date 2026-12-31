@@ -52,6 +52,8 @@ export interface Config {
   autostart: boolean;
   /** Whether the first-run onboarding has been completed. */
   onboarding_done: boolean;
+  /** Show the "copied, pending paste" chip and tray badge after copy / cut. */
+  pending_hint: boolean;
 }
 
 export const DEFAULT_CONFIG: Config = {
@@ -80,7 +82,7 @@ export const DEFAULT_CONFIG: Config = {
   bar_position: "auto",
   tooltip_position: "above",
   auto_check_update: true,
-  config_rev: 3,
+  config_rev: 4,
   history_enabled: true,
   history_retention_days: 30,
   history_max_entries: 1000,
@@ -97,4 +99,5 @@ export const DEFAULT_CONFIG: Config = {
   pause_on_fullscreen: true,
   autostart: false,
   onboarding_done: false,
+  pending_hint: true,
 };

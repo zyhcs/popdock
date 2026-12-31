@@ -95,6 +95,8 @@ export const ACTIONS: ActionDef[] = [
     run: async (text) => {
       await invoke("copy_text", { text });
       recordHistory("copy", text);
+      // Shows the "copied, not yet pasted" chip + tray badge.
+      await invoke("clipboard_pending", { text, kind: "copy" }).catch(() => {});
     },
   },
   {
@@ -110,6 +112,10 @@ export const ACTIONS: ActionDef[] = [
     run: async (text) => {
       await invoke("send_combo", { kind: "cut" });
       recordHistory("cut", text);
+      // Ctrl+X fills the clipboard asynchronously; mark it once it settled.
+      window.setTimeout(() => {
+        void invoke("clipboard_pending", { text, kind: "cut" }).catch(() => {});
+      }, 140);
     },
   },
   {

@@ -21,6 +21,7 @@ const hotkeySelect = $<HTMLSelectElement>("hotkey");
 const pauseFullscreen = $<HTMLInputElement>("pause-fullscreen");
 const excludedApps = $<HTMLTextAreaElement>("excluded-apps");
 const autostartToggle = $<HTMLInputElement>("autostart");
+const pendingHintToggle = $<HTMLInputElement>("pending-hint");
 const onboardingBtn = $<HTMLButtonElement>("open-onboarding");
 const actionsEl = $<HTMLDivElement>("actions");
 const statusEl = $<HTMLSpanElement>("status");
@@ -205,6 +206,7 @@ function renderGeneralExtras() {
   pauseFullscreen.checked = config.pause_on_fullscreen !== false;
   excludedApps.value = (config.excluded_apps || []).join("\n");
   autostartToggle.checked = !!config.autostart;
+  pendingHintToggle.checked = config.pending_hint !== false;
 }
 
 function iconNode(def: ActionDef): HTMLDivElement {
@@ -551,6 +553,11 @@ excludedApps.addEventListener("input", () => {
 
 autostartToggle.addEventListener("change", () => {
   config.autostart = autostartToggle.checked;
+  markDirty();
+});
+
+pendingHintToggle.addEventListener("change", () => {
+  config.pending_hint = pendingHintToggle.checked;
   markDirty();
 });
 

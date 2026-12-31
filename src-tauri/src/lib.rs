@@ -14,7 +14,7 @@ use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
@@ -52,6 +52,10 @@ pub struct AppState {
     pub suspended: AtomicBool,
     /// Persistent action history.
     pub history: Mutex<history::HistoryStore>,
+    /// Clipboard text copied by PopDock that has not been pasted yet.
+    pub pending: Mutex<Option<PendingClip>>,
+    /// Bumped on every pending-clipboard change so stale hide timers abort.
+    pub pending_gen: AtomicU64,
 }
 
 #[derive(Clone, Serialize)]
@@ -61,6 +65,35 @@ pub struct SelectionPayload {
     /// keyboard navigation.
     pub keyboard: bool,
 }
+
+/// Clipboard content placed by PopDock's copy / cut action and not yet pasted.
+#[derive(Clone, Debug)]
+pub struct PendingClip {
+    pub text: String,
+    pub chars: usize,
+    /// "copy" | "cut"
+    pub kind: String,
+    /// Clipboard sequence number observed right after our copy.
+    pub seq: u32,
+    pub at: Instant,
+    /// A sequence number whose clipboard text did not match yet; confirmed on
+    /// the next poll before declaring the clipboard replaced.
+    pub mismatch_seq: u32,
+}
+
+/// Payload emitted to the "copied" chip window.
+#[derive(Clone, Serialize)]
+pub struct PendingView {
+    /// "pending" | "repeat" | "recopied" | "pasted" | "replaced" | "timeout"
+    pub state: String,
+    pub kind: String,
+    pub chars: usize,
+    pub preview: String,
+}
+
+const PENDING_TIMEOUT: Duration = Duration::from_secs(600);
+const COPIED_W: f64 = 392.0;
+const COPIED_H: f64 = 60.0;
 
 static SETUP_DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -79,6 +112,13 @@ fn save_config(app: AppHandle, state: State<'_, AppState>, config: Config) -> Re
     config::save(&app, &config)?;
     *state.config.lock().unwrap() = config.clone();
     hook::reregister_hotkey();
+    if !config.pending_hint {
+        let had = state.pending.lock().unwrap().take().is_some();
+        state.pending_gen.fetch_add(1, Ordering::SeqCst);
+        if had {
+            hide_copied_chip(&app);
+        }
+    }
     refresh_tray_menu(&app);
     let _ = app.emit("config-changed", ());
     // Pick up a changed history directory / retention rule immediately.
@@ -184,6 +224,238 @@ fn hide_bar(state: State<'_, AppState>) {
 fn copy_text(text: String) -> Result<(), String> {
     let mut cb = arboard::Clipboard::new().map_err(|e| e.to_string())?;
     cb.set_text(text).map_err(|e| e.to_string())
+}
+
+// ---------------------------------------------------------------------------
+// Pending clipboard ("copied, not yet pasted") hint
+// ---------------------------------------------------------------------------
+
+fn pending_preview(text: &str) -> String {
+    let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut out = String::new();
+    for (i, ch) in flat.chars().enumerate() {
+        if i >= 16 {
+            out.push('…');
+            break;
+        }
+        out.push(ch);
+    }
+    out
+}
+
+fn pending_view(state: &str, cur: &PendingClip) -> PendingView {
+    PendingView {
+        state: state.into(),
+        kind: cur.kind.clone(),
+        chars: cur.chars,
+        preview: pending_preview(&cur.text),
+    }
+}
+
+fn clipboard_text_matches(expected: &str) -> bool {
+    arboard::Clipboard::new()
+        .ok()
+        .and_then(|mut cb| cb.get_text().ok())
+        .map(|t| t == expected)
+        .unwrap_or(false)
+}
+
+fn hide_copied_chip(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("copied") {
+        if let Ok(h) = w.hwnd() {
+            win::hide_window(h.0 as win::HWND);
+        }
+    }
+}
+
+/// Show the chip at the bottom-right of the monitor where the cursor is.
+fn show_copied_chip(app: &AppHandle, view: &PendingView) {
+    let Some(w) = app.get_webview_window("copied") else {
+        log::log("copied window missing");
+        return;
+    };
+    let _ = app.emit_to("copied", "pending-state", view.clone());
+    let scale = w.scale_factor().unwrap_or(1.0);
+    let cw = (COPIED_W * scale).round() as i32;
+    let ch = (COPIED_H * scale).round() as i32;
+    let (cx, cy) = win::cursor_pos();
+    let work = win::work_area_for_point(cx, cy);
+    let margin_r = (12.0 * scale).round() as i32;
+    let margin_b = (10.0 * scale).round() as i32;
+    let x = (work.right - cw - margin_r).max(work.left);
+    let y = (work.bottom - ch - margin_b).max(work.top);
+    if let Ok(h) = w.hwnd() {
+        let hwnd = h.0 as win::HWND;
+        win::make_bar_window(hwnd);
+        let ok = win::show_bar(hwnd, x, y, cw, ch);
+        log::log(format!(
+            "copied chip: state={} chars={} at ({x},{y},{cw},{ch}) ok={ok}",
+            view.state, view.chars
+        ));
+    }
+}
+
+/// Hide the chip after `ms` unless the pending state changed in between.
+fn hide_copied_chip_after(app: &AppHandle, ms: u64, gen: u64) {
+    let app = app.clone();
+    let _ = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(ms));
+        let st = app.state::<AppState>();
+        if st.pending_gen.load(Ordering::SeqCst) != gen {
+            return;
+        }
+        hide_copied_chip(&app);
+    });
+}
+
+/// Called by the action bar right after it copied / cut text to the clipboard.
+#[tauri::command]
+fn clipboard_pending(app: AppHandle, text: String, kind: Option<String>) -> Result<(), String> {
+    if text.trim().is_empty() {
+        return Ok(());
+    }
+    let st = app.state::<AppState>();
+    if !st.config.lock().unwrap().pending_hint {
+        return Ok(());
+    }
+    let kind = match kind.as_deref() {
+        Some("cut") => "cut",
+        _ => "copy",
+    };
+    let chars = text.chars().count();
+    let seq = win::clipboard_seq();
+    let view = {
+        let mut guard = st.pending.lock().unwrap();
+        let repeated = guard.as_ref().map(|p| p.text == text).unwrap_or(false);
+        *guard = Some(PendingClip {
+            text,
+            chars,
+            kind: kind.to_string(),
+            seq,
+            at: Instant::now(),
+            mismatch_seq: 0,
+        });
+        let view = pending_view(if repeated { "repeat" } else { "pending" }, guard.as_ref().unwrap());
+        st.pending_gen.fetch_add(1, Ordering::SeqCst);
+        view
+    };
+    log::log(format!(
+        "pending clipboard set: {chars} chars kind={kind} state={} seq={seq}",
+        view.state
+    ));
+    show_copied_chip(&app, &view);
+    refresh_tray_pending(&app);
+    Ok(())
+}
+
+/// Clicking the chip body copies the pending text again so it stays current.
+#[tauri::command]
+fn pending_recopy(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    let text = state
+        .pending
+        .lock()
+        .unwrap()
+        .as_ref()
+        .map(|p| p.text.clone())
+        .ok_or_else(|| "没有待粘贴的内容".to_string())?;
+    {
+        let mut cb = arboard::Clipboard::new().map_err(|e| e.to_string())?;
+        cb.set_text(&text).map_err(|e| e.to_string())?;
+    }
+    let seq = win::clipboard_seq();
+    let view = {
+        let mut guard = state.pending.lock().unwrap();
+        let Some(cur) = guard.as_mut() else {
+            return Ok(());
+        };
+        cur.seq = seq;
+        cur.mismatch_seq = 0;
+        cur.at = Instant::now();
+        let view = pending_view("recopied", cur);
+        state.pending_gen.fetch_add(1, Ordering::SeqCst);
+        view
+    };
+    log::log(format!("pending clipboard recopied: {} chars", view.chars));
+    show_copied_chip(&app, &view);
+    refresh_tray_pending(&app);
+    Ok(())
+}
+
+/// Close button on the chip: forget the pending hint immediately.
+#[tauri::command]
+fn pending_dismiss(app: AppHandle, state: State<'_, AppState>) {
+    let had = state.pending.lock().unwrap().take().is_some();
+    state.pending_gen.fetch_add(1, Ordering::SeqCst);
+    if had {
+        log::log("pending clipboard dismissed");
+        hide_copied_chip(&app);
+        refresh_tray_pending(&app);
+    }
+}
+
+/// Hook callback: a paste gesture (Ctrl+V / Shift+Insert) was pressed anywhere.
+pub(crate) fn on_paste_detected(app: &AppHandle) {
+    let st = app.state::<AppState>();
+    let (view, gen) = {
+        let mut guard = st.pending.lock().unwrap();
+        let Some(cur) = guard.take() else {
+            return;
+        };
+        let view = pending_view("pasted", &cur);
+        let gen = st.pending_gen.fetch_add(1, Ordering::SeqCst) + 1;
+        log::log(format!("pending clipboard pasted: {} chars", cur.chars));
+        (view, gen)
+    };
+    let _ = app.emit_to("copied", "pending-state", view);
+    refresh_tray_pending(app);
+    hide_copied_chip_after(app, 900, gen);
+}
+
+/// Watcher thread: clears the pending hint when the clipboard is replaced by
+/// something else, or when the hint has been waiting for too long.
+fn start_pending_watcher(app: AppHandle) {
+    let _ = std::thread::Builder::new()
+        .name("popdock-pending".into())
+        .spawn(move || loop {
+            std::thread::sleep(Duration::from_millis(250));
+            let st = app.state::<AppState>();
+            let evt = {
+                let mut guard = st.pending.lock().unwrap();
+                let mut expired: Option<&'static str> = None;
+                if let Some(cur) = guard.as_mut() {
+                    let seq = win::clipboard_seq();
+                    if seq != cur.seq {
+                        if clipboard_text_matches(&cur.text) {
+                            // e.g. PopDock's own selection capture restored the
+                            // clipboard: same text, new sequence number.
+                            cur.seq = seq;
+                            cur.mismatch_seq = 0;
+                        } else if cur.mismatch_seq != seq {
+                            // Confirm on the next poll that the change is not a
+                            // transient state of the selection capture.
+                            cur.mismatch_seq = seq;
+                        } else {
+                            expired = Some("replaced");
+                        }
+                    } else if cur.at.elapsed() >= PENDING_TIMEOUT {
+                        expired = Some("timeout");
+                    }
+                }
+                expired.map(|s| (s, guard.take().unwrap()))
+            };
+            let Some((state, cur)) = evt else {
+                continue;
+            };
+            let gen = st.pending_gen.fetch_add(1, Ordering::SeqCst) + 1;
+            log::log(format!(
+                "pending clipboard cleared: {state} ({} chars)",
+                cur.chars
+            ));
+            let view = pending_view(state, &cur);
+            let _ = app.emit_to("copied", "pending-state", view);
+            refresh_tray_pending(&app);
+            hide_copied_chip_after(&app, if state == "replaced" { 1100 } else { 500 }, gen);
+        });
 }
 
 #[tauri::command]
@@ -903,13 +1175,48 @@ fn refresh_tray_menu(app: &AppHandle) {
         }
         Err(e) => log::log(format!("rebuild tray menu failed: {e}")),
     }
-    let paused = app.state::<AppState>().suspended.load(Ordering::SeqCst);
-    let tip = if paused {
-        "PopDock — 已暂停划词（右键恢复）"
-    } else {
-        "PopDock — 选中文字唤出动作栏"
-    };
+    let tip = tray_tooltip(app);
     let _ = tray.set_tooltip(Some(tip));
+}
+
+/// Status line shown when hovering the tray icon.
+fn tray_tooltip(app: &AppHandle) -> String {
+    let st = app.state::<AppState>();
+    if st.suspended.load(Ordering::SeqCst) {
+        return "PopDock — 已暂停划词（右键恢复）".into();
+    }
+    let pending = st.pending.lock().unwrap().as_ref().map(|p| (p.kind.clone(), p.chars));
+    if let Some((kind, chars)) = pending {
+        let verb = if kind == "cut" { "已剪切" } else { "已复制" };
+        return format!("PopDock — {verb} {chars} 字 · 尚未粘贴");
+    }
+    "PopDock — 选中文字唤出动作栏".into()
+}
+
+/// Swap the tray icon to its "pending paste" badge variant (or back).
+fn set_tray_badge(app: &AppHandle, on: bool) {
+    let Some(tray) = app.tray_by_id("popdock") else {
+        return;
+    };
+    if on {
+        match tauri::image::Image::from_bytes(include_bytes!("../icons/tray-copied.png")) {
+            Ok(img) => {
+                let _ = tray.set_icon(Some(img));
+            }
+            Err(e) => log::log(format!("tray badge icon failed: {e}")),
+        }
+    } else if let Some(icon) = app.default_window_icon().cloned() {
+        let _ = tray.set_icon(Some(icon));
+    }
+}
+
+/// Refresh the tray badge + tooltip after the pending clipboard state changed.
+fn refresh_tray_pending(app: &AppHandle) {
+    let has_pending = app.state::<AppState>().pending.lock().unwrap().is_some();
+    set_tray_badge(app, has_pending);
+    if let Some(tray) = app.tray_by_id("popdock") {
+        let _ = tray.set_tooltip(Some(tray_tooltip(app)));
+    }
 }
 
 /// Open (or lazily create) the history panel window.
@@ -1010,6 +1317,39 @@ pub fn run() {
                 win::ex_style(hwnd)
             ));
 
+            // The "copied" chip window: non-activating, borderless, created
+            // once and shown at the bottom-right corner after a copy.
+            let copied = tauri::WebviewWindowBuilder::new(
+                app,
+                "copied",
+                tauri::WebviewUrl::App("copied.html".into()),
+            )
+            .title("PopDock Copied")
+            .inner_size(COPIED_W, COPIED_H)
+            .visible(false)
+            .focused(false)
+            .decorations(false)
+            .transparent(true)
+            .always_on_top(true)
+            .skip_taskbar(true)
+            .resizable(false)
+            .maximizable(false)
+            .minimizable(false)
+            .closable(false)
+            .shadow(false)
+            .on_page_load(|_wv, payload| {
+                log::log(format!(
+                    "copied page load: {:?} {}",
+                    payload.event(),
+                    payload.url()
+                ));
+            })
+            .build()?;
+            if let Ok(h) = copied.hwnd() {
+                win::make_bar_window(h.0 as win::HWND);
+                log::log("copied window built");
+            }
+
             let shared = Arc::new(Shared::new(hwnd));
             let auto_check_update = cfg.auto_check_update;
             let onboarding_needed = !cfg.onboarding_done;
@@ -1025,6 +1365,8 @@ pub fn run() {
                 // Start with an unset dir so the first sync() loads the existing
                 // history.json instead of overwriting it with an empty list.
                 history: Mutex::new(history::HistoryStore::new(std::path::PathBuf::new())),
+                pending: Mutex::new(None),
+                pending_gen: AtomicU64::new(0),
             });
             app.manage(update::UpdateState::default());
             let _ = history::sync(&handle, &cfg_for_history);
@@ -1150,6 +1492,8 @@ pub fn run() {
                 });
             }
 
+            start_pending_watcher(handle.clone());
+
             let open_settings_on_start = std::env::args().any(|a| a == "--settings");
             let open_history_on_start = std::env::args().any(|a| a == "--history");
             hook::start(handle.clone(), shared);
@@ -1218,6 +1562,9 @@ pub fn run() {
             position_bar,
             hide_bar,
             copy_text,
+            clipboard_pending,
+            pending_recopy,
+            pending_dismiss,
             send_combo,
             paste_text,
             open_url,
