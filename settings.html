@@ -319,27 +319,25 @@
 
           <section class="card">
             <h2>服务</h2>
-            <div class="row">
+            <div class="row stack">
               <div class="meta">
                 <div class="name">搜索引擎</div>
-                <div class="hint">点击「搜索」动作时打开的搜索引擎</div>
+                <div class="hint">点击「搜索」动作时打开的地址。模板中的 <code>{query}</code> 会替换为搜索词，可接入 Perplexity、ChatGPT 或任意自建搜索</div>
               </div>
-              <select id="search-engine">
-                <option value="bing">Bing</option>
-                <option value="google">Google</option>
-                <option value="baidu">百度</option>
-                <option value="duckduckgo">DuckDuckGo</option>
-              </select>
+              <div class="tpl-wrap">
+                <select id="search-engine"></select>
+                <input id="search-template" type="text" placeholder="https://www.bing.com/search?q={query}" spellcheck="false" autocomplete="off" />
+              </div>
             </div>
-            <div class="row">
+            <div class="row stack">
               <div class="meta">
                 <div class="name">翻译服务</div>
-                <div class="hint">点击「翻译」动作时打开的网页翻译</div>
+                <div class="hint">点击「翻译」动作时打开的网页翻译。同样使用 <code>{query}</code> 模板，可接 DeepL、有道或其它翻译站点</div>
               </div>
-              <select id="translate-engine">
-                <option value="google">Google 翻译</option>
-                <option value="bing">Bing 翻译</option>
-              </select>
+              <div class="tpl-wrap">
+                <select id="translate-engine"></select>
+                <input id="translate-template" type="text" placeholder="https://translate.google.com/?sl=auto&amp;tl=zh-CN&amp;text={query}&amp;op=translate" spellcheck="false" autocomplete="off" />
+              </div>
             </div>
           </section>
 

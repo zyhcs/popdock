@@ -109,10 +109,18 @@ function applyAppearance() {
   }
 }
 
-async function refreshConfig() {
+async function refreshConfig(attempt = 0) {
   try {
     config = await invoke<Config>("get_config");
-  } catch {
+    dlog(`config loaded: rev=${config.config_rev} actions=${config.enabled_actions.length}`);
+  } catch (err) {
+    // On a cold start the bar page can load before Rust finishes setup and
+    // registers shared state — retry briefly before falling back.
+    if (attempt < 12) {
+      window.setTimeout(() => void refreshConfig(attempt + 1), 120);
+      return;
+    }
+    dlog(`get_config failed: ${String(err)}`);
     config = DEFAULT_CONFIG;
   }
   applyTheme();
@@ -197,17 +205,25 @@ function renderBar(text: string) {
   reposition();
 }
 
-function showInfo(message: string) {
+function showInfo(message: string, swatch?: string) {
   kbOff();
   rendered = [];
   bar.innerHTML = "";
   const box = document.createElement("div");
   box.className = "info";
-  const dot = document.createElement("span");
-  dot.className = "dot";
+  if (swatch) {
+    const chip = document.createElement("span");
+    chip.className = "swatch";
+    chip.style.background = swatch;
+    box.appendChild(chip);
+  } else {
+    const dot = document.createElement("span");
+    dot.className = "dot";
+    box.appendChild(dot);
+  }
   const span = document.createElement("span");
   span.textContent = message;
-  box.append(dot, span);
+  box.appendChild(span);
   bar.appendChild(box);
   reposition();
   window.clearTimeout(hideTimer);
@@ -222,7 +238,7 @@ async function onAction(def: ActionDef, btn: HTMLButtonElement) {
   try {
     const outcome = await def.run(currentText, config);
     if (outcome && outcome.kind === "info") {
-      showInfo(outcome.message);
+      showInfo(outcome.message, outcome.swatch);
       return;
     }
     btn.classList.remove("busy");

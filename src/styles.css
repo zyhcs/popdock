@@ -390,6 +390,15 @@ html[data-tip-anim="none"] .act:focus-visible .tip {
   flex: none;
 }
 
+.info .swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  border: 1px solid rgba(128, 128, 128, 0.45);
+  box-shadow: 0 0 0 2px rgba(128, 128, 128, 0.16);
+  flex: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bar.anim {
     animation: none !important;

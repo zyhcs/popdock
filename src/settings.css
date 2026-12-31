@@ -1521,3 +1521,41 @@ body.reordering * {
   border-radius: 8px;
   border: 3px solid var(--bg);
 }
+
+/* URL template editors (search / translate) */
+.tpl-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.tpl-wrap select {
+  align-self: flex-start;
+  min-width: 190px;
+}
+
+.tpl-wrap input[type="text"] {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: "Cascadia Mono", "Consolas", ui-monospace, monospace;
+  font-size: 12.5px;
+  color: var(--fg);
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 9px;
+  padding: 8px 11px;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+  transition: border-color 0.12s, box-shadow 0.12s;
+}
+
+.tpl-wrap input[type="text"]:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.tpl-wrap input[type="text"]::placeholder {
+  color: var(--fg-dim);
+}

@@ -1,6 +1,4 @@
 export type ThemeMode = "auto" | "dark" | "light";
-export type SearchEngine = "bing" | "google" | "baidu" | "duckduckgo";
-export type TranslateEngine = "google" | "bing";
 /** Where the action bar appears relative to the selection cursor. */
 export type BarPosition = "auto" | "below" | "above";
 /** Where the hover tooltip bubble appears relative to the bar. */
@@ -8,8 +6,10 @@ export type TooltipPosition = "above" | "below";
 
 export interface Config {
   theme: ThemeMode;
-  search_engine: SearchEngine;
-  translate_engine: TranslateEngine;
+  /** URL template for the "搜索" action; `{query}` is replaced by the encoded text. */
+  search_template: string;
+  /** URL template for the "translate" action; `{query}` is replaced by the encoded text. */
+  translate_template: string;
   /** Action ids in display order. */
   enabled_actions: string[];
   trigger_on_drag: boolean;
@@ -66,8 +66,8 @@ export interface Config {
 
 export const DEFAULT_CONFIG: Config = {
   theme: "auto",
-  search_engine: "bing",
-  translate_engine: "google",
+  search_template: "https://www.bing.com/search?q={query}",
+  translate_template: "https://translate.google.com/?sl=auto&tl=zh-CN&text={query}&op=translate",
   enabled_actions: [
     "copy",
     "cut",
@@ -82,6 +82,20 @@ export const DEFAULT_CONFIG: Config = {
     "title",
     "trim",
     "count",
+    "calc",
+    "convert",
+    "color",
+    "jsonfmt",
+    "jsonmin",
+    "b64enc",
+    "b64dec",
+    "urlenc",
+    "urldec",
+    "camel",
+    "snake",
+    "kebab",
+    "folder",
+    "email",
   ],
   trigger_on_drag: true,
   trigger_on_double_click: true,
@@ -90,7 +104,7 @@ export const DEFAULT_CONFIG: Config = {
   bar_position: "auto",
   tooltip_position: "above",
   auto_check_update: true,
-  config_rev: 5,
+  config_rev: 6,
   history_enabled: true,
   history_retention_days: 30,
   history_max_entries: 1000,

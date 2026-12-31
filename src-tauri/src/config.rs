@@ -7,10 +7,20 @@ use tauri::{AppHandle, Manager};
 pub struct Config {
     /// "auto" | "dark" | "light"
     pub theme: String,
-    /// "bing" | "google" | "baidu" | "duckduckgo"
+    /// Legacy preset ids (pre-0.11.0) kept only so old configs can be migrated
+    /// to `search_template` / `translate_template`; the app no longer reads them.
+    #[serde(default = "default_search_engine")]
     pub search_engine: String,
-    /// "google" | "bing"
+    #[serde(default = "default_translate_engine")]
     pub translate_engine: String,
+    /// URL template opened by the "搜索" action; `{query}` is replaced by the
+    /// URL-encoded selected text.
+    #[serde(default = "default_search_template")]
+    pub search_template: String,
+    /// URL template opened by the "翻译" action; `{query}` is replaced by the
+    /// URL-encoded selected text.
+    #[serde(default = "default_translate_template")]
+    pub translate_template: String,
     /// Action ids in display order.
     pub enabled_actions: Vec<String>,
     pub trigger_on_drag: bool,
@@ -88,6 +98,28 @@ fn default_hotkey() -> String {
     "Ctrl+Alt+Space".into()
 }
 
+fn default_search_engine() -> String {
+    "bing".into()
+}
+
+fn default_translate_engine() -> String {
+    "google".into()
+}
+
+fn default_search_template() -> String {
+    "https://www.bing.com/search?q={query}".into()
+}
+
+fn default_translate_template() -> String {
+    "https://translate.google.com/?sl=auto&tl=zh-CN&text={query}&op=translate".into()
+}
+
+/// Context-aware actions added in 0.11.0; appended to existing configs once.
+const CONTEXT_ACTIONS: [&str; 14] = [
+    "calc", "convert", "color", "jsonfmt", "jsonmin", "b64enc", "b64dec", "urlenc", "urldec",
+    "camel", "snake", "kebab", "folder", "email",
+];
+
 fn default_chip_size() -> String {
     "standard".into()
 }
@@ -96,19 +128,22 @@ fn default_true() -> bool {
     true
 }
 
-pub const CONFIG_REV: u32 = 5;
+pub const CONFIG_REV: u32 = 6;
 
 impl Default for Config {
     fn default() -> Self {
         Self {
             theme: "auto".into(),
-            search_engine: "bing".into(),
-            translate_engine: "google".into(),
+            search_engine: default_search_engine(),
+            translate_engine: default_translate_engine(),
+            search_template: default_search_template(),
+            translate_template: default_translate_template(),
             enabled_actions: [
                 "copy", "cut", "paste", "pin", "search", "translate", "openurl", "speak",
                 "upper", "lower", "title", "trim", "count",
             ]
             .into_iter()
+            .chain(CONTEXT_ACTIONS)
             .map(String::from)
             .collect(),
             trigger_on_drag: true,
@@ -151,11 +186,28 @@ fn config_path(app: &AppHandle) -> Option<PathBuf> {
 }
 
 pub fn load(app: &AppHandle) -> Config {
-    let mut cfg = config_path(app)
-        .and_then(|path| std::fs::read_to_string(path).ok())
-        .and_then(|s| serde_json::from_str::<Config>(&s).ok())
-        .unwrap_or_default();
+    let path = config_path(app);
+    let raw = path.as_ref().and_then(|p| std::fs::read_to_string(p).ok());
+    let mut cfg = match raw {
+        Some(text) => match serde_json::from_str::<Config>(&text) {
+            Ok(c) => c,
+            Err(e) => {
+                crate::log::log(format!("config parse failed, using defaults: {e}"));
+                Config::default()
+            }
+        },
+        None => {
+            crate::log::log("config file not found, using defaults");
+            Config::default()
+        }
+    };
     migrate(&mut cfg);
+    crate::log::log(format!(
+        "config: path={:?} rev={} actions={}",
+        path,
+        cfg.config_rev,
+        cfg.enabled_actions.len()
+    ));
     cfg
 }
 
@@ -192,6 +244,28 @@ fn migrate(cfg: &mut Config) {
             cfg.chip_size = default_chip_size();
         }
         cfg.config_rev = 5;
+    }
+    if cfg.config_rev < 6 {
+        // v0.11.0: search / translate engines became `{query}` URL templates;
+        // carry the old preset choice over and enable the context-aware actions.
+        cfg.search_template = match cfg.search_engine.as_str() {
+            "google" => "https://www.google.com/search?q={query}".into(),
+            "baidu" => "https://www.baidu.com/s?wd={query}".into(),
+            "duckduckgo" => "https://duckduckgo.com/?q={query}".into(),
+            _ => default_search_template(),
+        };
+        cfg.translate_template = match cfg.translate_engine.as_str() {
+            "bing" => {
+                "https://www.bing.com/translator?ref=TThis&text={query}&from=auto&to=zh-Hans".into()
+            }
+            _ => default_translate_template(),
+        };
+        for id in CONTEXT_ACTIONS {
+            if !cfg.enabled_actions.iter().any(|a| a == id) {
+                cfg.enabled_actions.push(id.into());
+            }
+        }
+        cfg.config_rev = 6;
     }
 }
 
@@ -230,10 +304,34 @@ mod tests {
         let json = r#"{"config_rev":4,"pending_hint":true}"#;
         let mut cfg: Config = serde_json::from_str(json).unwrap();
         migrate(&mut cfg);
-        assert_eq!(cfg.config_rev, 5);
+        assert_eq!(cfg.config_rev, CONFIG_REV);
         assert_eq!(cfg.chip_size, "standard");
         assert!(cfg.chip_show_label && cfg.chip_show_chars && cfg.chip_show_preview);
         assert!(cfg.chip_show_status && cfg.chip_show_close);
+    }
+
+    #[test]
+    fn rev5_config_migrates_engines_to_templates_and_adds_context_actions() {
+        let json = r#"{"config_rev":5,"search_engine":"google","translate_engine":"bing","enabled_actions":["copy","search","translate"]}"#;
+        let mut cfg: Config = serde_json::from_str(json).unwrap();
+        migrate(&mut cfg);
+        assert_eq!(cfg.config_rev, 6);
+        assert_eq!(cfg.search_template, "https://www.google.com/search?q={query}");
+        assert!(cfg.translate_template.starts_with("https://www.bing.com/translator"));
+        for id in CONTEXT_ACTIONS {
+            assert!(cfg.enabled_actions.iter().any(|a| a == id), "missing {id}");
+        }
+        // Existing order is preserved; new actions are appended at the end.
+        assert_eq!(&cfg.enabled_actions[..3], &["copy", "search", "translate"]);
+    }
+
+    #[test]
+    fn rev6_custom_templates_survive_migration() {
+        let json = r#"{"config_rev":6,"search_template":"https://example.com/?q={query}","enabled_actions":["copy"]}"#;
+        let mut cfg: Config = serde_json::from_str(json).unwrap();
+        migrate(&mut cfg);
+        assert_eq!(cfg.search_template, "https://example.com/?q={query}");
+        assert_eq!(cfg.enabled_actions, vec!["copy".to_string()]);
     }
 
     #[test]

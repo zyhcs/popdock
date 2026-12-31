@@ -609,7 +609,7 @@
       <div class="wrap">
         <div class="hero-grid">
           <div class="hero-copy">
-            <span class="pill"><span class="ver">v0.10.1</span>Windows 10 / 11 · 免费开源</span>
+            <span class="pill"><span class="ver">v0.11.0</span>Windows 10 / 11 · 免费开源</span>
             <h1>选中文字，<br /><span class="grad-text">即刻唤出动作栏。</span></h1>
             <p class="hero-lead">PopDock 常驻系统托盘。在任意应用里划选或双击选中一段文字，鼠标旁立刻浮现一条毛玻璃质感的悬浮动作栏：复制、贴到屏幕、搜索、翻译、朗读、整理文本、字数统计……一步完成，而且不抢焦点。</p>
             <div class="hero-cta">
@@ -711,8 +711,13 @@
         <div class="feat-grid">
           <article class="feat reveal">
             <div class="fic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2.5 2.5 0 0 1 2.5-2.5H16"/></svg></div>
-            <h3>13 个内置动作</h3>
-            <p>复制、剪切、粘贴、贴到屏幕、搜索、翻译、打开链接、朗读、大小写转换、整理文本与字数统计；「打开链接」仅在选中网址时出现。</p>
+            <h3>27 个内置动作，含按内容出现的智能动作</h3>
+            <p>复制、剪切、粘贴、贴到屏幕、搜索、翻译、打开链接、朗读、大小写转换、整理文本与字数统计；选中算式、颜色、JSON、Base64、命名、路径或邮箱时，还会自动出现计算、单位换算、颜色预览、格式化 / 压缩 JSON、编解码、camel / snake / kebab 互转、打开所在文件夹与写邮件。</p>
+          </article>
+          <article class="feat reveal">
+            <div class="fic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1-1"/></svg></div>
+            <h3>自定义搜索与翻译模板</h3>
+            <p>「搜索」和「翻译」不再写死：地址栏模板用 <code>{query}</code> 表示选中内容，内置 Bing、Google、百度、DuckDuckGo、Perplexity、ChatGPT 与 Google 翻译、Bing 翻译、DeepL、有道翻译，也可以在设置页直接改写模板，接入任意搜索、AI 问答或翻译站点。</p>
           </article>
           <article class="feat reveal">
             <div class="fic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></div>
@@ -939,7 +944,7 @@
           </figure>
           <figure class="shot-panel" data-panel="general" hidden>
             <img src="assets/screenshot-general.png" width="1000" height="912" alt="PopDock 设置页「通用」页签：复制后提示待粘贴、胶囊外观与内容（标准 / 紧凑与显示项开关）、快捷键呼出、全屏时自动暂停、排除的应用与服务设置" loading="lazy" />
-            <figcaption>通用页签：复制后待粘贴提示及其胶囊外观与内容、快捷键呼出、全屏自动暂停、排除的应用，以及文本上限、搜索引擎与翻译服务。</figcaption>
+            <figcaption>通用页签：复制后待粘贴提示及其胶囊外观与内容、快捷键呼出、全屏自动暂停、排除的应用，以及文本上限、搜索与翻译的 {query} 模板。</figcaption>
           </figure>
           <figure class="shot-panel" data-panel="actions" hidden>
             <img src="assets/screenshot-actions.png" width="1000" height="892" alt="PopDock 设置页「动作栏」页签：拖动动作左侧手柄调整顺序，显示跟随浮标与插入线" loading="lazy" />
@@ -1042,12 +1047,12 @@
               <div class="dl-file">
                 <div class="ext">EXE</div>
                 <div>
-                  <div class="fname">PopDock_0.10.1_x64-setup.exe</div>
+                  <div class="fname">PopDock_0.11.0_x64-setup.exe</div>
                   <div class="fmeta">NSIS 安装包 · 约 1.4 MB · Windows 10 / 11 x64</div>
                 </div>
               </div>
               <div class="dl-actions">
-                <a id="setup-link" class="btn btn-primary" href="https://github.com/zyhcs/popdock/releases/download/v0.10.1/PopDock_0.10.1_x64-setup.exe">
+                <a id="setup-link" class="btn btn-primary" href="https://github.com/zyhcs/popdock/releases/download/v0.11.0/PopDock_0.11.0_x64-setup.exe">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                   下载安装包
                 </a>
@@ -1095,6 +1100,14 @@
           <details>
             <summary>不小心双击了多次快捷方式或托盘图标，会出现多个托盘图标吗？<span class="plus" aria-hidden="true"></span></summary>
             <div class="faq-body">不会。PopDock 是单实例应用：再次启动只会把已运行实例的设置窗口唤到前台，新进程随即退出，因此托盘里始终只有一个图标、后台也只有一个进程。从 v0.10.0 或更早版本升级前如果已经多开，退出托盘菜单里的「退出 PopDock」（或结束多余的 <code>popdock.exe</code> 进程）后再启动新版即可。</div>
+          </details>
+          <details>
+            <summary>选中算式、颜色或 JSON 时，动作栏为什么多出了一些按钮？<span class="plus" aria-hidden="true"></span></summary>
+            <div class="faq-body">这些是上下文智能动作，只在选区内容匹配时才出现：选中 <code>1200 * 0.8</code> 或 <code>(1+2)*3</code> 出现「计算」，点一下气泡里直接给出结果；<code>100 kg to lb</code>、<code>37°C 等于多少 华氏度</code>、<code>1.5 GB to MB</code> 之类出现「单位换算」；<code>#ff8800</code>、<code>rgb(255,136,0)</code> 出现「颜色预览」并附带色块；选中合法 JSON 出现「格式化 JSON」和「压缩 JSON」；Base64、URL 编码文本、<code>userName</code> / <code>user_name</code> / <code>user-name</code> 出现对应的解码与命名风格互转；选中 Windows 路径出现「打开所在文件夹」，选中邮箱出现「写邮件」。所有动作都可以在设置页「动作栏」里单独开关或调整顺序。</div>
+          </details>
+          <details>
+            <summary>能把「搜索」或「翻译」换成 Perplexity、ChatGPT、DeepL、有道吗？<span class="plus" aria-hidden="true"></span></summary>
+            <div class="faq-body">可以。设置页「通用 → 服务」里，搜索与翻译各有一个下拉预设和一个可编辑的 URL 模板，模板中的 <code>{query}</code> 会替换为经过 URL 编码的选中文本。内置搜索预设：Bing、Google、百度、DuckDuckGo、Perplexity（<code>https://www.perplexity.ai/search?q={query}</code>）、ChatGPT（<code>https://chatgpt.com/?q={query}</code>）；翻译预设：Google 翻译、Bing 翻译、DeepL、有道翻译。选「自定义模板…」或直接编辑输入框即可接入任何其它站点，保存时若模板缺少 <code>{query}</code> 会回退到默认模板。旧版本选择的搜索引擎 / 翻译服务会在升级时自动迁移为对应模板。</div>
           </details>
           <details>
             <summary>可以用快捷键呼出动作栏吗？<span class="plus" aria-hidden="true"></span></summary>
@@ -1149,7 +1162,7 @@
       "use strict";
 
       /* ---------- download links & nav state ---------- */
-      var latest = "https://github.com/zyhcs/popdock/releases/download/v0.10.1/PopDock_0.10.1_x64-setup.exe";
+      var latest = "https://github.com/zyhcs/popdock/releases/download/v0.11.0/PopDock_0.11.0_x64-setup.exe";
       var dl = document.getElementById("download-link");
       var setup = document.getElementById("setup-link");
       if (dl) dl.href = latest;

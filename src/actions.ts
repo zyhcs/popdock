@@ -1,12 +1,33 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { Config } from "./types";
+import { DEFAULT_SEARCH_TEMPLATE, DEFAULT_TRANSLATE_TEMPLATE, fillTemplate } from "./templates";
+import {
+  convertUnits,
+  decodeBase64,
+  detectEmail,
+  detectPath,
+  encodeBase64,
+  evalArithmetic,
+  formatNumber,
+  identifierWords,
+  isJsonValue,
+  looksLikeBase64,
+  parseColor,
+  toCamelCase,
+  toKebabCase,
+  toSnakeCase,
+  urlDecode,
+  urlEncode,
+} from "./smart";
 
 export interface ActionOutcome {
   kind: "info";
   message: string;
+  /** Optional CSS colour shown as a swatch in the info bubble (colour preview). */
+  swatch?: string;
 }
 
-export type ActionGroup = "clipboard" | "web" | "tools";
+export type ActionGroup = "clipboard" | "web" | "tools" | "smart";
 
 export interface ActionDef {
   id: string;
@@ -38,17 +59,17 @@ export function detectUrl(raw: string): string | null {
   return null;
 }
 
-const SEARCH_URLS: Record<Config["search_engine"], string> = {
-  bing: "https://www.bing.com/search?q=",
-  google: "https://www.google.com/search?q=",
-  baidu: "https://www.baidu.com/s?wd=",
-  duckduckgo: "https://duckduckgo.com/?q=",
-};
+/** Replace the selection with new text (simulated paste), shared by the
+ * text-transform actions. */
+async function replaceSelection(result: string, kind = "edit") {
+  await invoke("paste_text", { text: result });
+  recordHistory(kind, result);
+}
 
-const TRANSLATE_URLS: Record<Config["translate_engine"], (q: string) => string> = {
-  google: (q) => `https://translate.google.com/?sl=auto&tl=zh-CN&text=${q}&op=translate`,
-  bing: (q) => `https://www.bing.com/translator?ref=TThis&text=${q}&from=auto&to=zh-Hans`,
-};
+/** Build a URL from a `{query}` template, falling back to the default one. */
+function templateUrl(template: string, query: string, fallback: string): string {
+  return fillTemplate(template, encodeURIComponent(query), fallback);
+}
 
 /** Append an entry to the persistent history panel (best effort). */
 function recordHistory(kind: string, text: string, url?: string) {
@@ -152,12 +173,15 @@ export const ACTIONS: ActionDef[] = [
   {
     id: "search",
     label: "搜索",
-    hint: "用默认搜索引擎搜索选中文字",
+    hint: "按搜索模板打开结果页（可在设置里自定义引擎）",
     group: "web",
     icon: { svg: svg(`<circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4-4"/>`) },
     run: async (text, config) => {
-      const q = encodeURIComponent(clampText(text.trim(), config));
-      const url = SEARCH_URLS[config.search_engine] + q;
+      const url = templateUrl(
+        config.search_template,
+        clampText(text.trim(), config),
+        DEFAULT_SEARCH_TEMPLATE,
+      );
       await invoke("open_url", { url });
       recordHistory("search", text.trim(), url);
     },
@@ -165,7 +189,7 @@ export const ACTIONS: ActionDef[] = [
   {
     id: "translate",
     label: "翻译",
-    hint: "在网页翻译中打开选中文字",
+    hint: "按翻译模板打开网页翻译（可在设置里自定义服务）",
     group: "web",
     icon: {
       svg: svg(
@@ -173,8 +197,11 @@ export const ACTIONS: ActionDef[] = [
       ),
     },
     run: async (text, config) => {
-      const q = encodeURIComponent(clampText(text.trim(), config));
-      const url = TRANSLATE_URLS[config.translate_engine](q);
+      const url = templateUrl(
+        config.translate_template,
+        clampText(text.trim(), config),
+        DEFAULT_TRANSLATE_TEMPLATE,
+      );
       await invoke("open_url", { url });
       recordHistory("translate", text.trim(), url);
     },
@@ -274,6 +301,251 @@ export const ACTIONS: ActionDef[] = [
       ),
     },
     run: async (text) => ({ kind: "info", message: countStats(text) }),
+  },
+  // --- Context-aware "smart" actions: each one only appears when the
+  // --- selected text matches what it can handle.
+  {
+    id: "calc",
+    label: "计算",
+    hint: "计算选中的算式（支持 + - * / ^ 括号与百分号）",
+    group: "smart",
+    match: (text) => evalArithmetic(text) !== null,
+    icon: {
+      svg: svg(
+        `<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7.5h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01"/>`,
+      ),
+    },
+    run: async (text) => {
+      const n = evalArithmetic(text);
+      if (n === null) throw new Error("无法计算该算式");
+      return { kind: "info", message: `= ${formatNumber(n)}` };
+    },
+  },
+  {
+    id: "convert",
+    label: "单位换算",
+    hint: "换算长度、重量、温度、存储、时间等单位（如 100 kg to lb、37°C 等于多少 华氏度）",
+    group: "smart",
+    match: (text) => convertUnits(text) !== null,
+    icon: {
+      svg: svg(`<path d="M4 8h14M14 4l4 4-4 4"/><path d="M20 16H6M10 12l-4 4 4 4"/>`),
+    },
+    run: async (text) => {
+      const r = convertUnits(text);
+      if (!r) throw new Error("无法换算该单位");
+      return { kind: "info", message: r.text };
+    },
+  },
+  {
+    id: "color",
+    label: "颜色预览",
+    hint: "预览选中的颜色值（#hex、rgb/rgba）",
+    group: "smart",
+    match: (text) => parseColor(text) !== null,
+    icon: {
+      svg: svg(
+        `<circle cx="12" cy="12" r="9"/><circle cx="12" cy="8" r="1.4"/><circle cx="8.2" cy="13" r="1.4"/><circle cx="15.8" cy="13" r="1.4"/>`,
+      ),
+    },
+    run: async (text) => {
+      const c = parseColor(text);
+      if (!c) throw new Error("无法识别该颜色");
+      return { kind: "info", message: `${c.hex} · ${c.hsl}`, swatch: c.css };
+    },
+  },
+  {
+    id: "jsonfmt",
+    label: "格式化 JSON",
+    hint: "把选中的 JSON 格式化为两空格缩进并替换选区",
+    group: "smart",
+    match: (text) => isJsonValue(text),
+    icon: {
+      svg: svg(
+        `<path d="M8 4c-2 0-2 1.8-2 4s0 4-2 4c2 0 2 1.8 2 4s0 4 2 4"/><path d="M16 4c2 0 2 1.8 2 4s0 4 2 4c-2 0-2 1.8-2 4s0 4-2 4"/>`,
+      ),
+    },
+    run: async (text) => {
+      const pretty = JSON.stringify(JSON.parse(text), null, 2);
+      await replaceSelection(pretty);
+    },
+  },
+  {
+    id: "jsonmin",
+    label: "压缩 JSON",
+    hint: "去掉选中的 JSON 中的空白并替换选区",
+    group: "smart",
+    match: (text) => isJsonValue(text),
+    icon: {
+      svg: svg(
+        `<path d="M4 12h16"/><path d="M8 8l-4 4 4 4"/><path d="M16 8l4 4-4 4"/>`,
+      ),
+    },
+    run: async (text) => {
+      const min = JSON.stringify(JSON.parse(text));
+      await replaceSelection(min);
+    },
+  },
+  {
+    id: "b64enc",
+    label: "Base64 编码",
+    hint: "把选中文字编码为 Base64 并替换选区",
+    group: "smart",
+    match: (text) => {
+      const t = text.trim();
+      return (
+        t.length >= 3 &&
+        t.length <= 200 &&
+        /^[A-Za-z0-9_.\-/+=]+$/.test(t) &&
+        identifierWords(t) === null &&
+        !looksLikeBase64(t)
+      );
+    },
+    icon: {
+      svg: svg(`<rect x="3" y="5" width="8" height="14" rx="1.8"/><path d="M14 12h7M18 8.5 21.5 12 18 15.5"/>`),
+    },
+    run: async (text) => {
+      await replaceSelection(encodeBase64(text));
+    },
+  },
+  {
+    id: "b64dec",
+    label: "Base64 解码",
+    hint: "把选中的 Base64 文本解码并替换选区",
+    group: "smart",
+    match: (text) => looksLikeBase64(text),
+    icon: {
+      svg: svg(`<rect x="13" y="5" width="8" height="14" rx="1.8"/><path d="M10 12H3M6 8.5 2.5 12 6 15.5"/>`),
+    },
+    run: async (text) => {
+      const decoded = decodeBase64(text);
+      if (decoded === null) throw new Error("无法解码这段 Base64");
+      await replaceSelection(decoded);
+    },
+  },
+  {
+    id: "urlenc",
+    label: "URL 编码",
+    hint: "对选中文字做 URL 编码并替换选区",
+    group: "smart",
+    match: (text) => {
+      if (urlEncode(text) === null) return false;
+      const t = text.trim();
+      if (/[\r\n]/.test(t) || t.length > 200) return false;
+      // Unit conversions and arithmetic are handled by their own actions.
+      if (convertUnits(t) !== null) return false;
+      // Only single-line phrases: CJK snippets (tokens / parameters) or
+      // multi-word English text; numbers, identifiers and URLs are skipped.
+      if (/[\u3400-\u9fff]/.test(t)) return true;
+      return /\s/.test(t) && (t.match(/[A-Za-z]{2,}/g) || []).length >= 2;
+    },
+    icon: { text: "%" },
+    run: async (text) => {
+      const enc = urlEncode(text);
+      if (enc === null) throw new Error("无需编码");
+      await replaceSelection(enc);
+    },
+  },
+  {
+    id: "urldec",
+    label: "URL 解码",
+    hint: "把选中的 URL 编码文本还原并替换选区",
+    group: "smart",
+    match: (text) => urlDecode(text) !== null,
+    icon: {
+      svg: svg(
+        `<path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/>`,
+      ),
+    },
+    run: async (text) => {
+      const dec = urlDecode(text);
+      if (dec === null) throw new Error("无法解码");
+      await replaceSelection(dec);
+    },
+  },
+  {
+    id: "camel",
+    label: "camelCase",
+    hint: "把选中的命名转换为 camelCase 并替换选区",
+    group: "smart",
+    match: (text) => {
+      const w = identifierWords(text);
+      return w !== null && toCamelCase(w) !== text.trim();
+    },
+    icon: { text: "cC" },
+    run: async (text) => {
+      const w = identifierWords(text);
+      if (!w) throw new Error("无法拆分单词");
+      await replaceSelection(toCamelCase(w));
+    },
+  },
+  {
+    id: "snake",
+    label: "snake_case",
+    hint: "把选中的命名转换为 snake_case 并替换选区",
+    group: "smart",
+    match: (text) => {
+      const w = identifierWords(text);
+      return w !== null && toSnakeCase(w) !== text.trim();
+    },
+    icon: { text: "s_s" },
+    run: async (text) => {
+      const w = identifierWords(text);
+      if (!w) throw new Error("无法拆分单词");
+      await replaceSelection(toSnakeCase(w));
+    },
+  },
+  {
+    id: "kebab",
+    label: "kebab-case",
+    hint: "把选中的命名转换为 kebab-case 并替换选区",
+    group: "smart",
+    match: (text) => {
+      const w = identifierWords(text);
+      return w !== null && toKebabCase(w) !== text.trim();
+    },
+    icon: { text: "k-k" },
+    run: async (text) => {
+      const w = identifierWords(text);
+      if (!w) throw new Error("无法拆分单词");
+      await replaceSelection(toKebabCase(w));
+    },
+  },
+  {
+    id: "folder",
+    label: "打开所在文件夹",
+    hint: "在资源管理器中打开选中的文件路径，或定位到所在文件夹",
+    group: "smart",
+    match: (text) => detectPath(text) !== null,
+    icon: {
+      svg: svg(
+        `<path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>`,
+      ),
+    },
+    run: async (text) => {
+      const p = detectPath(text);
+      if (!p) throw new Error("不是有效的路径");
+      await invoke("open_in_folder", { path: p });
+      recordHistory("link", p);
+    },
+  },
+  {
+    id: "email",
+    label: "写邮件",
+    hint: "给选中的邮箱地址写新邮件",
+    group: "smart",
+    match: (text) => detectEmail(text) !== null,
+    icon: {
+      svg: svg(
+        `<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7.5 8 5.5 8-5.5"/>`,
+      ),
+    },
+    run: async (text) => {
+      const addr = detectEmail(text);
+      if (!addr) throw new Error("不是有效的邮箱地址");
+      const url = `mailto:${addr}`;
+      await invoke("open_url", { url });
+      recordHistory("link", addr, url);
+    },
   },
 ];
 

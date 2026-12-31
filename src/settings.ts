@@ -2,7 +2,16 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import "./settings.css";
 import { ACTIONS, getAction, type ActionDef } from "./actions";
-import { DEFAULT_CONFIG, type BarPosition, type Config, type SearchEngine, type ThemeMode, type TooltipPosition, type TranslateEngine } from "./types";
+import { DEFAULT_CONFIG, type BarPosition, type Config, type ThemeMode, type TooltipPosition } from "./types";
+import {
+  DEFAULT_SEARCH_TEMPLATE,
+  DEFAULT_TRANSLATE_TEMPLATE,
+  QUERY_PLACEHOLDER,
+  SEARCH_PRESETS,
+  TRANSLATE_PRESETS,
+  presetForTemplate,
+  type TemplatePreset,
+} from "./templates";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -17,6 +26,8 @@ const maxlenInput = $<HTMLInputElement>("maxlen");
 const maxlenVal = $<HTMLSpanElement>("maxlen-val");
 const searchSelect = $<HTMLSelectElement>("search-engine");
 const translateSelect = $<HTMLSelectElement>("translate-engine");
+const searchTemplateInput = $<HTMLInputElement>("search-template");
+const translateTemplateInput = $<HTMLInputElement>("translate-template");
 const hotkeySelect = $<HTMLSelectElement>("hotkey");
 const pauseFullscreen = $<HTMLInputElement>("pause-fullscreen");
 const excludedApps = $<HTMLTextAreaElement>("excluded-apps");
@@ -59,6 +70,23 @@ const installBtn = $<HTMLButtonElement>("install-update");
 const cancelBtn = $<HTMLButtonElement>("cancel-update");
 const notesBtn = $<HTMLButtonElement>("notes-update");
 const siteBtn = $<HTMLButtonElement>("site-update");
+
+function fillPresetSelect(select: HTMLSelectElement, presets: TemplatePreset[]) {
+  select.innerHTML = "";
+  for (const p of presets) {
+    const opt = document.createElement("option");
+    opt.value = p.id;
+    opt.textContent = p.name;
+    select.appendChild(opt);
+  }
+  const custom = document.createElement("option");
+  custom.value = "custom";
+  custom.textContent = "自定义模板…";
+  select.appendChild(custom);
+}
+
+fillPresetSelect(searchSelect, SEARCH_PRESETS);
+fillPresetSelect(translateSelect, TRANSLATE_PRESETS);
 
 let config: Config = structuredClone(DEFAULT_CONFIG);
 /** Display order of all actions (enabled + disabled). */
@@ -180,8 +208,17 @@ function renderTriggers() {
   delayVal.textContent = `${config.trigger_delay_ms} ms`;
   maxlenInput.value = String(config.max_text_length);
   maxlenVal.textContent = String(config.max_text_length);
-  searchSelect.value = config.search_engine;
-  translateSelect.value = config.translate_engine;
+  renderTemplates();
+}
+
+/** Sync the preset selects and the (always editable) `{query}` URL inputs. */
+function renderTemplates() {
+  const search = config.search_template || DEFAULT_SEARCH_TEMPLATE;
+  const translate = config.translate_template || DEFAULT_TRANSLATE_TEMPLATE;
+  searchTemplateInput.value = search;
+  translateTemplateInput.value = translate;
+  searchSelect.value = presetForTemplate(SEARCH_PRESETS, search);
+  translateSelect.value = presetForTemplate(TRANSLATE_PRESETS, translate);
 }
 
 const HOTKEY_OPTIONS = [
@@ -541,12 +578,39 @@ maxlenInput.addEventListener("input", () => {
 });
 
 searchSelect.addEventListener("change", () => {
-  config.search_engine = searchSelect.value as SearchEngine;
+  const hit = SEARCH_PRESETS.find((p) => p.id === searchSelect.value);
+  if (!hit) {
+    // "自定义模板…": let the user edit the template, keep the current value.
+    searchTemplateInput.focus();
+    searchTemplateInput.select();
+    return;
+  }
+  config.search_template = hit.template;
+  renderTemplates();
   markDirty();
 });
 
 translateSelect.addEventListener("change", () => {
-  config.translate_engine = translateSelect.value as TranslateEngine;
+  const hit = TRANSLATE_PRESETS.find((p) => p.id === translateSelect.value);
+  if (!hit) {
+    translateTemplateInput.focus();
+    translateTemplateInput.select();
+    return;
+  }
+  config.translate_template = hit.template;
+  renderTemplates();
+  markDirty();
+});
+
+searchTemplateInput.addEventListener("input", () => {
+  config.search_template = searchTemplateInput.value.trim();
+  searchSelect.value = presetForTemplate(SEARCH_PRESETS, config.search_template);
+  markDirty();
+});
+
+translateTemplateInput.addEventListener("input", () => {
+  config.translate_template = translateTemplateInput.value.trim();
+  translateSelect.value = presetForTemplate(TRANSLATE_PRESETS, config.translate_template);
   markDirty();
 });
 
@@ -616,10 +680,19 @@ saveBtn.addEventListener("click", async () => {
     config.bar_padding = clampInt(config.bar_padding, 0, 16, 6);
     config.enabled_actions = order.filter((id) => enabledSet().has(id));
     config.excluded_apps = parseExcludedApps(excludedApps.value);
+    config.search_template = config.search_template.trim() || DEFAULT_SEARCH_TEMPLATE;
+    config.translate_template = config.translate_template.trim() || DEFAULT_TRANSLATE_TEMPLATE;
+    if (!config.search_template.includes(QUERY_PLACEHOLDER)) {
+      config.search_template = DEFAULT_SEARCH_TEMPLATE;
+    }
+    if (!config.translate_template.includes(QUERY_PLACEHOLDER)) {
+      config.translate_template = DEFAULT_TRANSLATE_TEMPLATE;
+    }
     await invoke("save_config", { config });
     renderHistory();
     renderAppearance();
     renderGeneralExtras();
+    renderTemplates();
     void refreshHistoryInfo();
     setStatus("已保存", "saved");
     window.setTimeout(() => {

@@ -630,6 +630,60 @@ fn open_url(url: String) -> Result<(), String> {
     open::that(url).map_err(|e| e.to_string())
 }
 
+/// Expand `%VAR%` segments against the process environment.
+fn expand_env_vars(input: &str) -> String {
+    let mut out = String::new();
+    let mut rest = input;
+    while let Some(start) = rest.find('%') {
+        out.push_str(&rest[..start]);
+        let after = &rest[start + 1..];
+        match after.find('%') {
+            Some(end) => {
+                let name = &after[..end];
+                match std::env::var(name) {
+                    Ok(val) if !val.is_empty() => out.push_str(&val),
+                    _ => {
+                        out.push('%');
+                        out.push_str(name);
+                        out.push('%');
+                    }
+                }
+                rest = &after[end + 1..];
+            }
+            None => {
+                out.push('%');
+                rest = after;
+                break;
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Reveal a file / folder path in Explorer. Directories open directly; files
+/// are selected inside their parent folder.
+#[tauri::command]
+fn open_in_folder(path: String) -> Result<(), String> {
+    let expanded = expand_env_vars(path.trim()).replace('/', "\\");
+    let expanded = expanded.trim().to_string();
+    if expanded.is_empty() {
+        return Err("路径为空".into());
+    }
+    let p = std::path::Path::new(&expanded);
+    if !p.exists() {
+        return Err(format!("路径不存在：{expanded}"));
+    }
+    let mut cmd = std::process::Command::new("explorer.exe");
+    if p.is_file() {
+        cmd.arg(format!("/select,{expanded}"));
+    } else {
+        cmd.arg(&expanded);
+    }
+    cmd.spawn().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 #[tauri::command]
 fn speak(text: String) -> Result<(), String> {
     let text = text.trim().to_string();
@@ -1467,6 +1521,29 @@ pub fn run() {
                 win::ex_style(hwnd)
             ));
 
+            // Register shared state before creating more webviews: the bar
+            // page loads asynchronously and calls `get_config` right away, so
+            // state must be managed before it can possibly ask for it.
+            let shared = Arc::new(Shared::new(hwnd));
+            let auto_check_update = cfg.auto_check_update;
+            let onboarding_needed = !cfg.onboarding_done;
+            let autostart_enabled = cfg.autostart;
+            let cfg_for_history = cfg.clone();
+            app.manage(AppState {
+                config: Mutex::new(cfg),
+                shared: shared.clone(),
+                pins: Mutex::new(HashMap::new()),
+                pin_records: Mutex::new(Vec::new()),
+                pin_seq: AtomicU64::new(0),
+                suspended: AtomicBool::new(false),
+                // Start with an unset dir so the first sync() loads the existing
+                // history.json instead of overwriting it with an empty list.
+                history: Mutex::new(history::HistoryStore::new(std::path::PathBuf::new())),
+                pending: Mutex::new(None),
+                pending_gen: AtomicU64::new(0),
+            });
+            app.manage(update::UpdateState::default());
+
             // The "copied" chip window: non-activating, borderless, created
             // once and shown at the bottom-right corner after a copy.
             let copied = tauri::WebviewWindowBuilder::new(
@@ -1500,25 +1577,6 @@ pub fn run() {
                 log::log("copied window built");
             }
 
-            let shared = Arc::new(Shared::new(hwnd));
-            let auto_check_update = cfg.auto_check_update;
-            let onboarding_needed = !cfg.onboarding_done;
-            let autostart_enabled = cfg.autostart;
-            let cfg_for_history = cfg.clone();
-            app.manage(AppState {
-                config: Mutex::new(cfg),
-                shared: shared.clone(),
-                pins: Mutex::new(HashMap::new()),
-                pin_records: Mutex::new(Vec::new()),
-                pin_seq: AtomicU64::new(0),
-                suspended: AtomicBool::new(false),
-                // Start with an unset dir so the first sync() loads the existing
-                // history.json instead of overwriting it with an empty list.
-                history: Mutex::new(history::HistoryStore::new(std::path::PathBuf::new())),
-                pending: Mutex::new(None),
-                pending_gen: AtomicU64::new(0),
-            });
-            app.manage(update::UpdateState::default());
             let _ = history::sync(&handle, &cfg_for_history);
             autostart::sync(autostart_enabled);
             restore_pins(&handle);
@@ -1718,6 +1776,7 @@ pub fn run() {
             send_combo,
             paste_text,
             open_url,
+            open_in_folder,
             speak,
             show_settings,
             show_history,
@@ -1814,5 +1873,19 @@ mod tests {
         let (w2, h2) = copied_chip_size(&cfg, &view("pending", "opDock 0.9.0 x64…"));
         assert_eq!(h2, 52.0);
         assert!(h2 < h1 && w2 < w1);
+    }
+
+    #[test]
+    fn env_vars_expand_and_unknown_ones_stay_literal() {
+        std::env::set_var("POPDOCK_TEST_DIR", "D:/demo");
+        assert_eq!(
+            expand_env_vars("%POPDOCK_TEST_DIR%/notes.txt"),
+            "D:/demo/notes.txt"
+        );
+        assert_eq!(expand_env_vars("C:/a%b/c"), "C:/a%b/c");
+        assert_eq!(
+            expand_env_vars("%POPDOCK_MISSING_VAR_XYZ%/a"),
+            "%POPDOCK_MISSING_VAR_XYZ%/a"
+        );
     }
 }
