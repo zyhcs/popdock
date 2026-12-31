@@ -40,6 +40,16 @@ const chipShowChars = $<HTMLInputElement>("chip-show-chars");
 const chipShowPreview = $<HTMLInputElement>("chip-show-preview");
 const chipShowStatus = $<HTMLInputElement>("chip-show-status");
 const chipShowClose = $<HTMLInputElement>("chip-show-close");
+const translatePopup = $<HTMLInputElement>("translate-popup");
+const translateTargetRow = $<HTMLDivElement>("translate-target-row");
+const translateSourceRow = $<HTMLDivElement>("translate-source-row");
+const translateTarget = $<HTMLSelectElement>("translate-target");
+const translateProvider = $<HTMLSelectElement>("translate-provider");
+const translateApiUrl = $<HTMLInputElement>("translate-api-url");
+const translateKeyRow = $<HTMLDivElement>("translate-key-row");
+const translateApiKey = $<HTMLInputElement>("translate-api-key");
+const clearTranslateKeyBtn = $<HTMLButtonElement>("clear-translate-key");
+const translateKeyStatus = $<HTMLDivElement>("translate-key-status");
 const onboardingBtn = $<HTMLButtonElement>("open-onboarding");
 const actionsEl = $<HTMLDivElement>("actions");
 const statusEl = $<HTMLSpanElement>("status");
@@ -244,6 +254,75 @@ function parseExcludedApps(text: string): string[] {
   return out;
 }
 
+/** Whether a custom translation API key is stored in Windows Credential Manager. */
+let hasTranslateKey = false;
+
+const TRANSLATE_PROVIDERS = ["auto", "deepl", "libre"] as const;
+const TRANSLATE_TARGETS = ["auto", "zh-CN", "zh-TW", "en", "ja", "ko", "fr", "de", "es", "ru"];
+
+function translateProviderId(): (typeof TRANSLATE_PROVIDERS)[number] {
+  const v = config.translate_provider;
+  return (TRANSLATE_PROVIDERS as readonly string[]).includes(v)
+    ? (v as (typeof TRANSLATE_PROVIDERS)[number])
+    : "auto";
+}
+
+/** Sync the 划词即译 card: enabled state, provider-specific fields and key status. */
+function renderTranslate() {
+  const on = config.translate_popup !== false;
+  translatePopup.checked = on;
+  const provider = translateProviderId();
+  const target = TRANSLATE_TARGETS.includes(config.translate_target) ? config.translate_target : "auto";
+  translateTarget.value = target;
+  translateProvider.value = provider;
+
+  translateTargetRow.classList.toggle("disabled", !on);
+  translateSourceRow.classList.toggle("disabled", !on);
+  translateTarget.disabled = !on;
+  translateProvider.disabled = !on;
+
+  const custom = provider !== "auto";
+  translateApiUrl.hidden = !custom;
+  translateKeyRow.hidden = !custom;
+  translateApiUrl.disabled = !custom || !on;
+  translateApiKey.disabled = !custom || !on;
+  translateApiUrl.value = config.translate_api_url || "";
+
+  if (provider === "deepl") {
+    translateApiUrl.placeholder = "接口地址（留空按密钥后缀自动选 api-free / api）";
+    translateApiKey.placeholder = "DeepL API 密钥（保存到 Windows 凭据管理器）";
+  } else if (provider === "libre") {
+    translateApiUrl.placeholder = "https://libretranslate.com/translate（可填自建地址）";
+    translateApiKey.placeholder = "API 密钥（可选）";
+  } else {
+    translateApiUrl.placeholder = "接口地址（留空使用默认）";
+    translateApiKey.placeholder = "API 密钥";
+  }
+  translateApiKey.value = "";
+
+  clearTranslateKeyBtn.hidden = !custom || !hasTranslateKey;
+  clearTranslateKeyBtn.disabled = !custom || !on;
+  if (!custom) {
+    translateKeyStatus.textContent = "免费接口无需密钥：先尝试 Google，失败时自动改用必应";
+    translateKeyStatus.className = "key-status";
+  } else if (hasTranslateKey) {
+    translateKeyStatus.textContent = "已保存密钥到 Windows 凭据管理器（不写入配置文件）";
+    translateKeyStatus.className = "key-status ok";
+  } else {
+    translateKeyStatus.textContent = provider === "deepl" ? "尚未填写密钥，DeepL 需要 API 密钥才能使用" : "尚未填写密钥（LibreTranslate 公共实例或自建服务可能需要）";
+    translateKeyStatus.className = "key-status";
+  }
+}
+
+async function refreshTranslateKey() {
+  try {
+    hasTranslateKey = await invoke<boolean>("has_translate_key");
+  } catch {
+    hasTranslateKey = false;
+  }
+  renderTranslate();
+}
+
 function renderGeneralExtras() {
   const hk = HOTKEY_OPTIONS.includes(config.hotkey) ? config.hotkey : "Ctrl+Alt+Space";
   hotkeySelect.value = hk;
@@ -258,6 +337,7 @@ function renderGeneralExtras() {
   chipShowStatus.checked = config.chip_show_status !== false;
   chipShowClose.checked = config.chip_show_close !== false;
   chipOptions.classList.toggle("disabled", config.pending_hint === false);
+  renderTranslate();
 }
 
 function iconNode(def: ActionDef): HTMLDivElement {
@@ -664,6 +744,48 @@ for (const [el, key] of chipToggles) {
   });
 }
 
+translatePopup.addEventListener("change", () => {
+  config.translate_popup = translatePopup.checked;
+  renderTranslate();
+  markDirty();
+});
+
+translateTarget.addEventListener("change", () => {
+  config.translate_target = translateTarget.value;
+  markDirty();
+});
+
+translateProvider.addEventListener("change", () => {
+  config.translate_provider = translateProvider.value;
+  renderTranslate();
+  markDirty();
+});
+
+translateApiUrl.addEventListener("input", () => {
+  config.translate_api_url = translateApiUrl.value.trim();
+  markDirty();
+});
+
+translateApiKey.addEventListener("input", () => {
+  markDirty();
+});
+
+clearTranslateKeyBtn.addEventListener("click", async () => {
+  clearTranslateKeyBtn.disabled = true;
+  try {
+    hasTranslateKey = await invoke<boolean>("set_translate_key", { key: "" });
+    renderTranslate();
+    setStatus("已清除翻译密钥", "saved");
+    window.setTimeout(() => {
+      if (statusEl.textContent === "已清除翻译密钥") setStatus("");
+    }, 2000);
+  } catch (err) {
+    setStatus(`清除密钥失败：${String(err)}`, "dirty");
+  } finally {
+    clearTranslateKeyBtn.disabled = false;
+  }
+});
+
 onboardingBtn.addEventListener("click", () => {
   void invoke("open_onboarding").catch(() => {});
 });
@@ -680,6 +802,19 @@ saveBtn.addEventListener("click", async () => {
     config.bar_padding = clampInt(config.bar_padding, 0, 16, 6);
     config.enabled_actions = order.filter((id) => enabledSet().has(id));
     config.excluded_apps = parseExcludedApps(excludedApps.value);
+    config.translate_popup = translatePopup.checked;
+    config.translate_target = TRANSLATE_TARGETS.includes(translateTarget.value)
+      ? translateTarget.value
+      : "auto";
+    config.translate_provider = (TRANSLATE_PROVIDERS as readonly string[]).includes(translateProvider.value)
+      ? translateProvider.value
+      : "auto";
+    config.translate_api_url = translateApiUrl.value.trim();
+    const newKey = translateApiKey.value.trim();
+    if (newKey) {
+      hasTranslateKey = await invoke<boolean>("set_translate_key", { key: newKey });
+      translateApiKey.value = "";
+    }
     config.search_template = config.search_template.trim() || DEFAULT_SEARCH_TEMPLATE;
     config.translate_template = config.translate_template.trim() || DEFAULT_TRANSLATE_TEMPLATE;
     if (!config.search_template.includes(QUERY_PLACEHOLDER)) {
@@ -693,6 +828,7 @@ saveBtn.addEventListener("click", async () => {
     renderAppearance();
     renderGeneralExtras();
     renderTemplates();
+    void refreshTranslateKey();
     void refreshHistoryInfo();
     setStatus("已保存", "saved");
     window.setTimeout(() => {
@@ -1630,6 +1766,7 @@ async function init() {
   buildSwatches();
   renderAll();
   setStatus("");
+  void refreshTranslateKey();
   void refreshHistoryInfo();
   void invoke("debug_log", { msg: "settings page loaded" }).catch(() => {});
   void initUpdate();

@@ -341,6 +341,61 @@
             </div>
           </section>
 
+          <section class="card" id="translate-card">
+            <h2>划词即译</h2>
+            <div class="row">
+              <div class="meta">
+                <div class="name">动作栏内译文浮窗</div>
+                <div class="hint">点「翻译」后直接在动作栏下方显示译文气泡，不跳浏览器；可在气泡里复制、替换选区、朗读或切到网页翻译。关闭后点「翻译」仍按上方模板打开网页翻译</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="translate-popup" />
+                <span class="track"></span>
+              </label>
+            </div>
+            <div class="row translate-opts" id="translate-target-row">
+              <div class="meta">
+                <div class="name">目标语言</div>
+                <div class="hint">「自动」会把中文译成英文，其它语言（含日语、韩语）译成简体中文</div>
+              </div>
+              <select id="translate-target">
+                <option value="auto">自动（中文→英文，其它→中文）</option>
+                <option value="zh-CN">简体中文</option>
+                <option value="zh-TW">繁體中文</option>
+                <option value="en">English</option>
+                <option value="ja">日本語</option>
+                <option value="ko">한국어</option>
+                <option value="fr">Français</option>
+                <option value="de">Deutsch</option>
+                <option value="es">Español</option>
+                <option value="ru">Русский</option>
+              </select>
+            </div>
+            <div class="row stack translate-opts" id="translate-source-row">
+              <div class="meta">
+                <div class="name">翻译接口</div>
+                <div class="hint">免费接口无需密钥，Google 与必应会自动兜底；也可以改用 DeepL API 或自建的 LibreTranslate（填了密钥会保存到 Windows 凭据管理器，不写入配置文件）</div>
+              </div>
+              <div class="tpl-wrap">
+                <select id="translate-provider">
+                  <option value="auto">免费接口（Google / 必应自动兜底）</option>
+                  <option value="deepl">DeepL API（需密钥）</option>
+                  <option value="libre">LibreTranslate（自建或公共实例）</option>
+                </select>
+                <input id="translate-api-url" type="text" placeholder="接口地址（留空使用默认）" spellcheck="false" autocomplete="off" hidden />
+                <div class="key-row" id="translate-key-row" hidden>
+                  <input id="translate-api-key" type="password" placeholder="API 密钥" spellcheck="false" autocomplete="off" />
+                  <button id="clear-translate-key" class="ghost" type="button" hidden>清除密钥</button>
+                </div>
+                <div class="key-status" id="translate-key-status"></div>
+              </div>
+            </div>
+            <div class="privacy-note" id="translate-privacy">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 4.4 2.9 8.3 7 9.6 4.1-1.3 7-5.2 7-9.6V6l-7-3Z"/><path d="m9 12 2.2 2.2L15 10.6"/></svg>
+              <span><b>隐私提示：</b>只有当你点击「翻译」时，选中的文字才会发送给所用的翻译接口（免费接口先试 Google，失败再试必应）；PopDock 不保存翻译内容，译文气泡底部也会标明本次结果来自哪个接口。原文不会被上传，除非你主动点「翻译」。</span>
+            </div>
+          </section>
+
           <section class="card">
             <h2>系统</h2>
             <div class="row">

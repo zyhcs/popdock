@@ -1,7 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import "./styles.css";
-import { getAction, type ActionDef } from "./actions";
+import {
+  clampText,
+  getAction,
+  openWebTranslate,
+  recordHistory,
+  type ActionDef,
+} from "./actions";
 import { DEFAULT_CONFIG, type Config } from "./types";
 
 const wrap = document.getElementById("wrap") as HTMLDivElement;
@@ -131,10 +137,12 @@ async function refreshConfig(attempt = 0) {
 function reposition() {
   requestAnimationFrame(() => {
     const r = wrap.getBoundingClientRect();
+    const b = bar.getBoundingClientRect();
     const width = Math.ceil(r.width);
     const height = Math.ceil(r.height);
-    dlog(`reposition: measured ${width}x${height}`);
-    void invoke("position_bar", { width, height })
+    const barHeight = Math.ceil(b.height);
+    dlog(`reposition: measured ${width}x${height} bar=${barHeight}`);
+    void invoke("position_bar", { width, height, barHeight })
       .then(() => dlog("position_bar ok"))
       .catch((err) => dlog(`position_bar failed: ${String(err)}`));
   });
@@ -142,6 +150,7 @@ function reposition() {
 
 function renderBar(text: string) {
   window.clearTimeout(hideTimer);
+  clearTranslation();
   bar.innerHTML = "";
   bar.classList.remove("info-mode");
   rendered = [];
@@ -207,6 +216,7 @@ function renderBar(text: string) {
 
 function showInfo(message: string, swatch?: string) {
   kbOff();
+  clearTranslation();
   rendered = [];
   bar.innerHTML = "";
   const box = document.createElement("div");
@@ -232,13 +242,253 @@ function showInfo(message: string, swatch?: string) {
   }, 2800);
 }
 
+// --- in-place translation bubble ------------------------------------------------
+
+interface TranslateResult {
+  text: string;
+  /** Display name of the detected source language ("" when unknown). */
+  source: string;
+  /** Display name of the target language. */
+  target: string;
+  target_lang: string;
+  provider: string;
+  provider_id: string;
+}
+
+const ICON = (inner: string) =>
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+
+const TRANS_ICON = ICON(
+  `<path d="M4 5h8M8 3v2M6 5c0 3.6 2.8 6.6 6 7.6M10.5 5c0 2.8-2.6 5.6-6.5 7"/><path d="M12.5 20l3.8-9 3.8 9M14 17h4.6"/>`,
+);
+const ICON_COPY = ICON(
+  `<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2.5 2.5 0 0 1 2.5-2.5H16"/>`,
+);
+const ICON_REPLACE = ICON(
+  `<path d="M4 7h12M13 4l3 3-3 3"/><path d="M20 17H8M11 14l-3 3 3 3"/>`,
+);
+const ICON_SPEAK = ICON(
+  `<path d="M4 9.5v5h3.5L12 18V6L7.5 9.5H4Z"/><path d="M15.5 9.2a4 4 0 0 1 0 5.6"/><path d="M18 7a7 7 0 0 1 0 10"/>`,
+);
+const ICON_WEB = ICON(
+  `<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.2 3.6 8.5s-1.2 6.2-3.6 8.5c-2.4-2.3-3.6-5.2-3.6-8.5S9.6 5.8 12 3.5Z"/>`,
+);
+const ICON_CHECK = ICON(`<path d="M5 12.5l4.4 4.4L19 7.2"/>`);
+
+let transSeq = 0;
+let transBox: HTMLDivElement | null = null;
+/** Original selection the open bubble belongs to (for "网页翻译"). */
+let transSourceText = "";
+
+function translateButton(): HTMLButtonElement | null {
+  return bar.querySelector<HTMLButtonElement>('.act[data-id="translate"]');
+}
+
+/** Remove the translation bubble and invalidate any in-flight request. */
+function clearTranslation() {
+  transSeq++;
+  if (transBox) {
+    transBox.remove();
+    transBox = null;
+  }
+  translateButton()?.classList.remove("active", "busy");
+  transSourceText = "";
+}
+
+function closeTranslation() {
+  clearTranslation();
+  reposition();
+}
+
+function startTranslation() {
+  kbOff();
+  clearTranslation();
+  const seq = transSeq;
+  const source = currentText;
+  const text = clampText(source.trim(), config);
+  if (!text) return;
+  transSourceText = source;
+
+  const box = document.createElement("div");
+  box.className = "trans";
+  box.setAttribute("role", "region");
+  box.setAttribute("aria-label", "译文");
+  box.innerHTML = `
+    <div class="trans-head">
+      <span class="trans-ico" aria-hidden="true">${TRANS_ICON}</span>
+      <span class="trans-langs">翻译中…</span>
+      <span class="trans-prov"></span>
+      <button type="button" class="trans-x" aria-label="关闭译文">${ICON(
+        `<path d="M6 6l12 12M18 6 6 18"/>`,
+      )}</button>
+    </div>
+    <div class="trans-body loading">
+      <span class="tdot"></span><span class="tdot"></span><span class="tdot"></span>
+    </div>`;
+  box.querySelector<HTMLButtonElement>(".trans-x")!.addEventListener("click", (e) => {
+    e.stopPropagation();
+    closeTranslation();
+  });
+  // Keep clicks inside the bubble from reaching the dismiss-on-outside-click handler.
+  box.addEventListener("mousedown", (e) => e.stopPropagation());
+
+  wrap.appendChild(box);
+  transBox = box;
+  translateButton()?.classList.add("active");
+  reposition();
+
+  void (async () => {
+    try {
+      const res = await invoke<TranslateResult>("translate_selection", { text });
+      if (seq !== transSeq) return;
+      paintTranslation(box, res);
+    } catch (err) {
+      if (seq !== transSeq) return;
+      paintTranslationError(box, String(err));
+    }
+    translateButton()?.classList.remove("busy");
+    if (seq === transSeq) reposition();
+  })();
+}
+
+function paintTranslation(box: HTMLDivElement, res: TranslateResult) {
+  const langs = box.querySelector<HTMLSpanElement>(".trans-langs")!;
+  const prov = box.querySelector<HTMLSpanElement>(".trans-prov")!;
+  langs.textContent = `${res.source || "自动检测"} → ${res.target}`;
+  prov.textContent = res.provider;
+
+  const body = box.querySelector<HTMLDivElement>(".trans-body")!;
+  body.classList.remove("loading", "error");
+  body.textContent = res.text;
+
+  const foot = document.createElement("div");
+  foot.className = "trans-foot";
+  const actions = document.createElement("div");
+  actions.className = "trans-actions";
+  foot.appendChild(actions);
+  const mk = (act: string, label: string, icon: string) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "trans-btn";
+    b.dataset.act = act;
+    b.innerHTML = `${icon}<span>${label}</span>`;
+    actions.appendChild(b);
+    return b;
+  };
+  /** Brief feedback without changing the button width (growing labels would
+   * reflow the footer while the window keeps its size and clip the note). */
+  const flash = (btn: HTMLButtonElement, kind: "ok" | "err", label?: string, ms = 1200) => {
+    if (btn.dataset.flashing === "1") return;
+    const span = btn.querySelector("span");
+    const icon = btn.querySelector("svg");
+    if (!span) return;
+    const origLabel = span.textContent || "";
+    const origIcon = icon ? icon.outerHTML : "";
+    btn.dataset.flashing = "1";
+    if (label) span.textContent = label;
+    if (kind === "ok" && icon) icon.outerHTML = ICON_CHECK;
+    btn.classList.toggle("ok", kind === "ok");
+    btn.classList.toggle("err", kind === "err");
+    window.setTimeout(() => {
+      if (btn.isConnected) {
+        span.textContent = origLabel;
+        const cur = btn.querySelector("svg");
+        if (cur && origIcon) cur.outerHTML = origIcon;
+        btn.classList.remove("ok", "err");
+      }
+      delete btn.dataset.flashing;
+    }, ms);
+  };
+
+  const copyBtn = mk("copy", "复制", ICON_COPY);
+  const replaceBtn = mk("replace", "替换", ICON_REPLACE);
+  const speakBtn = mk("speak", "朗读", ICON_SPEAK);
+  const webBtn = mk("web", "网页翻译", ICON_WEB);
+
+  const privacy = document.createElement("span");
+  privacy.className = "trans-privacy";
+  privacy.textContent = `仅本次发送到 ${res.provider} · 不保存`;
+  foot.appendChild(privacy);
+  box.appendChild(foot);
+
+  copyBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    void invoke("copy_text", { text: res.text })
+      .then(() => flash(copyBtn, "ok"))
+      .catch(() => flash(copyBtn, "err", "失败", 1800));
+  });
+  replaceBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    void invoke("paste_text", { text: res.text })
+      .then(() => window.setTimeout(() => void invoke("hide_bar"), 200))
+      .catch(() => flash(replaceBtn, "err", "失败", 1800));
+  });
+  speakBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    void invoke("speak", { text: res.text })
+      .then(() => flash(speakBtn, "ok", undefined, 900))
+      .catch(() => flash(speakBtn, "err", "失败", 1800));
+  });
+  webBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    void openWebTranslate(transSourceText, config)
+      .then(() => void invoke("hide_bar"))
+      .catch(() => flash(webBtn, "err", "失败", 1800));
+  });
+
+  recordHistory("translate", transSourceText.trim());
+}
+
+function paintTranslationError(box: HTMLDivElement, message: string) {
+  box.classList.add("failed");
+  box.querySelector<HTMLSpanElement>(".trans-langs")!.textContent = "翻译失败";
+  const body = box.querySelector<HTMLDivElement>(".trans-body")!;
+  body.classList.remove("loading");
+  body.classList.add("error");
+  body.textContent = message;
+
+  const foot = document.createElement("div");
+  foot.className = "trans-foot";
+  const actions = document.createElement("div");
+  actions.className = "trans-actions";
+  foot.appendChild(actions);
+  const web = document.createElement("button");
+  web.type = "button";
+  web.className = "trans-btn";
+  web.dataset.act = "web";
+  web.innerHTML = `${ICON_WEB}<span>改用网页翻译</span>`;
+  web.addEventListener("click", (e) => {
+    e.stopPropagation();
+    void openWebTranslate(transSourceText, config)
+      .then(() => void invoke("hide_bar"))
+      .catch(() => {});
+  });
+  actions.appendChild(web);
+  const retry = document.createElement("button");
+  retry.type = "button";
+  retry.className = "trans-btn";
+  retry.dataset.act = "retry";
+  retry.innerHTML = `<span>重试</span>`;
+  retry.addEventListener("click", (e) => {
+    e.stopPropagation();
+    startTranslation();
+  });
+  actions.appendChild(retry);
+  box.appendChild(foot);
+}
+
 async function onAction(def: ActionDef, btn: HTMLButtonElement) {
   if (btn.classList.contains("busy")) return;
   btn.classList.add("busy");
+  if (def.id !== "translate") clearTranslation();
   try {
     const outcome = await def.run(currentText, config);
     if (outcome && outcome.kind === "info") {
       showInfo(outcome.message, outcome.swatch);
+      return;
+    }
+    if (outcome && outcome.kind === "translate") {
+      startTranslation();
       return;
     }
     btn.classList.remove("busy");
@@ -279,7 +529,7 @@ window
 // Clicking the transparent margin around the bar dismisses it.
 document.addEventListener("mousedown", (e) => {
   const t = e.target as HTMLElement | null;
-  if (!t || !t.closest(".bar")) {
+  if (!t || !t.closest(".bar, .trans")) {
     void invoke("hide_bar");
   }
 });

@@ -4,9 +4,9 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>PopDock — 选中文字，即刻唤出动作栏</title>
-  <meta name="description" content="PopDock 是一款面向 Windows 的划词增强工具：在任意应用里划选或双击选中文字，鼠标旁立刻浮现毛玻璃动作栏，复制、贴到屏幕、搜索、翻译、朗读、文本整理与字数统计一步完成。支持快捷键呼出与键盘操作、置顶贴纸、复制后待粘贴提示、页签式设置、外观定制、操作历史与应用内更新。" />
+  <meta name="description" content="PopDock 是一款面向 Windows 的划词增强工具：在任意应用里划选或双击选中文字，鼠标旁立刻浮现毛玻璃动作栏，复制、贴到屏幕、搜索、划词即译浮窗、朗读、文本整理与字数统计一步完成。支持快捷键呼出与键盘操作、置顶贴纸、复制后待粘贴提示、页签式设置、外观定制、操作历史与应用内更新。" />
   <meta property="og:title" content="PopDock — 选中文字，即刻唤出动作栏" />
-  <meta property="og:description" content="Windows 划词增强工具：划选文字，鼠标旁浮现毛玻璃动作栏。内置 13 个动作，可自由定制外观，支持快捷键呼出、置顶贴纸、待粘贴提示、历史记录、开机自启与应用内更新。" />
+  <meta property="og:description" content="Windows 划词增强工具：划选文字，鼠标旁浮现毛玻璃动作栏。内置 27 个动作，含按内容出现的智能动作；点「翻译」直接在动作栏下方浮出译文气泡，可复制、替换选区、朗读或跳转网页翻译。" />
   <meta property="og:image" content="assets/screenshot-bar.png" />
   <meta name="theme-color" content="#09090b" />
   <link rel="icon" type="image/png" href="assets/logo.png" />
@@ -609,7 +609,7 @@
       <div class="wrap">
         <div class="hero-grid">
           <div class="hero-copy">
-            <span class="pill"><span class="ver">v0.11.0</span>Windows 10 / 11 · 免费开源</span>
+            <span class="pill"><span class="ver">v0.12.0</span>Windows 10 / 11 · 免费开源</span>
             <h1>选中文字，<br /><span class="grad-text">即刻唤出动作栏。</span></h1>
             <p class="hero-lead">PopDock 常驻系统托盘。在任意应用里划选或双击选中一段文字，鼠标旁立刻浮现一条毛玻璃质感的悬浮动作栏：复制、贴到屏幕、搜索、翻译、朗读、整理文本、字数统计……一步完成，而且不抢焦点。</p>
             <div class="hero-cta">
@@ -624,7 +624,7 @@
             </div>
             <div class="hero-meta">
               <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>安装包约 1.4 MB</span>
-              <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>13 个内置动作</span>
+              <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>27 个内置动作</span>
               <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7V4h16v3M9 20h6M12 4v16"/></svg>Windows 10 / 11 x64</span>
             </div>
           </div>
@@ -710,6 +710,11 @@
         </div>
         <div class="feat-grid">
           <article class="feat reveal">
+            <div class="fic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg></div>
+            <h3>划词即译浮窗</h3>
+            <p>点「翻译」后不跳浏览器，动作栏下方直接展开译文气泡：自动判断译入中文还是英文，标明语言方向与翻译来源；一键复制、替换选区、朗读，或点「网页翻译」交给浏览器。默认免费接口（Google 优先，失败自动改用必应），也可在设置页换成 DeepL API 或自建 LibreTranslate，密钥保存在 Windows 凭据管理器；原文只在点「翻译」时发送，不保存。</p>
+          </article>
+          <article class="feat reveal">
             <div class="fic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2.5 2.5 0 0 1 2.5-2.5H16"/></svg></div>
             <h3>27 个内置动作，含按内容出现的智能动作</h3>
             <p>复制、剪切、粘贴、贴到屏幕、搜索、翻译、打开链接、朗读、大小写转换、整理文本与字数统计；选中算式、颜色、JSON、Base64、命名、路径或邮箱时，还会自动出现计算、单位换算、颜色预览、格式化 / 压缩 JSON、编解码、camel / snake / kebab 互转、打开所在文件夹与写邮件。</p>
@@ -717,7 +722,7 @@
           <article class="feat reveal">
             <div class="fic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1-1"/></svg></div>
             <h3>自定义搜索与翻译模板</h3>
-            <p>「搜索」和「翻译」不再写死：地址栏模板用 <code>{query}</code> 表示选中内容，内置 Bing、Google、百度、DuckDuckGo、Perplexity、ChatGPT 与 Google 翻译、Bing 翻译、DeepL、有道翻译，也可以在设置页直接改写模板，接入任意搜索、AI 问答或翻译站点。</p>
+            <p>「搜索」和「翻译」不再写死：地址栏模板用 <code>{query}</code> 表示选中内容，内置 Bing、Google、百度、DuckDuckGo、Perplexity、ChatGPT 与 Google 翻译、Bing 翻译、DeepL、有道翻译，也可以在设置页直接改写模板，接入任意搜索、AI 问答或翻译站点。翻译模板用于气泡里的「网页翻译」；关闭「动作栏内译文浮窗」后，点「翻译」会直接按模板打开网页翻译。</p>
           </article>
           <article class="feat reveal">
             <div class="fic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></div>
@@ -943,8 +948,8 @@
             <figcaption>外观页签：六套预设方案一键套用，图标 / 字号 / 边距 / 强调色与出现、悬停、气泡动画逐项可调；预览区自动循环演示。</figcaption>
           </figure>
           <figure class="shot-panel" data-panel="general" hidden>
-            <img src="assets/screenshot-general.png" width="1000" height="912" alt="PopDock 设置页「通用」页签：复制后提示待粘贴、胶囊外观与内容（标准 / 紧凑与显示项开关）、快捷键呼出、全屏时自动暂停、排除的应用与服务设置" loading="lazy" />
-            <figcaption>通用页签：复制后待粘贴提示及其胶囊外观与内容、快捷键呼出、全屏自动暂停、排除的应用，以及文本上限、搜索与翻译的 {query} 模板。</figcaption>
+            <img src="assets/screenshot-general.png" width="1000" height="912" alt="PopDock 设置页「通用」页签：划词即译（动作栏内译文浮窗、目标语言、翻译接口与隐私提示）、复制后待粘贴提示、胶囊外观与内容、快捷键呼出与排除的应用" loading="lazy" />
+            <figcaption>通用页签：新增「划词即译」——开关动作栏内译文浮窗、选择目标语言与翻译接口（免费接口 / DeepL / LibreTranslate），并给出隐私提示；上方还有待粘贴胶囊、快捷键、排除应用与搜索 / 翻译的 {query} 模板。</figcaption>
           </figure>
           <figure class="shot-panel" data-panel="actions" hidden>
             <img src="assets/screenshot-actions.png" width="1000" height="892" alt="PopDock 设置页「动作栏」页签：拖动动作左侧手柄调整顺序，显示跟随浮标与插入线" loading="lazy" />
@@ -969,6 +974,17 @@
             <div class="gcopy">
               <h3>自动循环演示</h3>
               <p>设置页的预览区会按当前设置（含未保存的修改）自动循环演示出现动画、悬停反馈与提示气泡；鼠标移入即暂停，移出继续。</p>
+            </div>
+          </article>
+
+          <article class="gcard reveal">
+            <div class="gmedia">
+              <img src="assets/screenshot-translate.png" width="567" height="453" alt="PopDock 划词即译浮窗：动作栏下方的译文气泡显示 English → 简体中文、Google 翻译与译文「你好世界」，底部有复制、替换、朗读、网页翻译按钮与隐私说明，复制按钮变为绿色已复制状态" loading="lazy" />
+              <span class="tag">真实截图</span>
+            </div>
+            <div class="gcopy">
+              <h3>划词即译浮窗</h3>
+              <p>选中文字后点「翻译」，译文直接浮在动作栏下方：自动判断语言方向并标明翻译来源，可一键复制、替换选区、朗读或跳转网页翻译；底部注明本次译文发往哪个接口、不保存原文。</p>
             </div>
           </article>
 
@@ -1047,12 +1063,12 @@
               <div class="dl-file">
                 <div class="ext">EXE</div>
                 <div>
-                  <div class="fname">PopDock_0.11.0_x64-setup.exe</div>
+                  <div class="fname">PopDock_0.12.0_x64-setup.exe</div>
                   <div class="fmeta">NSIS 安装包 · 约 1.4 MB · Windows 10 / 11 x64</div>
                 </div>
               </div>
               <div class="dl-actions">
-                <a id="setup-link" class="btn btn-primary" href="https://github.com/zyhcs/popdock/releases/download/v0.11.0/PopDock_0.11.0_x64-setup.exe">
+                <a id="setup-link" class="btn btn-primary" href="https://github.com/zyhcs/popdock/releases/download/v0.12.0/PopDock_0.12.0_x64-setup.exe">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                   下载安装包
                 </a>
@@ -1091,7 +1107,7 @@
           </details>
           <details>
             <summary>需要联网吗？数据保存在哪里？<span class="plus" aria-hidden="true"></span></summary>
-            <div class="faq-body">日常使用不需要联网。配置保存在 <code>%APPDATA%\com.zyhcs.popdock\config.json</code>，贴纸内容与位置保存在同目录的 <code>pins.json</code>，历史记录默认保存在安装目录下的 <code>history\history.json</code>，都是本机明文文件，不会上传。只有在你使用搜索、翻译、打开链接，或检查更新时才会访问网络。</div>
+            <div class="faq-body">日常使用不需要联网。配置保存在 <code>%APPDATA%\com.zyhcs.popdock\config.json</code>，贴纸内容与位置保存在同目录的 <code>pins.json</code>，历史记录默认保存在安装目录下的 <code>history\history.json</code>，都是本机明文文件，不会上传。只有在你使用搜索、翻译（网页翻译或动作栏内译文浮窗）、打开链接，或检查更新时才会访问网络。</div>
           </details>
           <details>
             <summary>复制之后怎么知道内容还在剪贴板里、还没粘贴？<span class="plus" aria-hidden="true"></span></summary>
@@ -1107,7 +1123,15 @@
           </details>
           <details>
             <summary>能把「搜索」或「翻译」换成 Perplexity、ChatGPT、DeepL、有道吗？<span class="plus" aria-hidden="true"></span></summary>
-            <div class="faq-body">可以。设置页「通用 → 服务」里，搜索与翻译各有一个下拉预设和一个可编辑的 URL 模板，模板中的 <code>{query}</code> 会替换为经过 URL 编码的选中文本。内置搜索预设：Bing、Google、百度、DuckDuckGo、Perplexity（<code>https://www.perplexity.ai/search?q={query}</code>）、ChatGPT（<code>https://chatgpt.com/?q={query}</code>）；翻译预设：Google 翻译、Bing 翻译、DeepL、有道翻译。选「自定义模板…」或直接编辑输入框即可接入任何其它站点，保存时若模板缺少 <code>{query}</code> 会回退到默认模板。旧版本选择的搜索引擎 / 翻译服务会在升级时自动迁移为对应模板。</div>
+            <div class="faq-body">可以。设置页「通用 → 服务」里，搜索与翻译各有一个下拉预设和一个可编辑的 URL 模板，模板中的 <code>{query}</code> 会替换为经过 URL 编码的选中文本。内置搜索预设：Bing、Google、百度、DuckDuckGo、Perplexity（<code>https://www.perplexity.ai/search?q={query}</code>）、ChatGPT（<code>https://chatgpt.com/?q={query}</code>）；翻译预设：Google 翻译、Bing 翻译、DeepL、有道翻译。选「自定义模板…」或直接编辑输入框即可接入任何其它站点，保存时若模板缺少 <code>{query}</code> 会回退到默认模板。旧版本选择的搜索引擎 / 翻译服务会在升级时自动迁移为对应模板。新版点「翻译」默认在动作栏下方显示译文气泡，气泡里的「网页翻译」会按这里的翻译模板打开浏览器；把设置页「通用 → 划词即译 → 动作栏内译文浮窗」关掉，点「翻译」就恢复为直接打开网页翻译。</div>
+          </details>
+          <details>
+            <summary>点「翻译」后不跳浏览器了，译文气泡怎么用？<span class="plus" aria-hidden="true"></span></summary>
+            <div class="faq-body">新版默认开启「动作栏内译文浮窗」：选中文字点「翻译」，动作栏下方会直接展开译文气泡，头部显示语言方向（如 <code>English → 简体中文</code>）与本次使用的翻译来源，正文是译文，底部有四个按钮——<b>复制</b>（把译文放进剪贴板）、<b>替换</b>（用译文替换原选区并收起动作栏）、<b>朗读</b>（用系统语音读出译文）、<b>网页翻译</b>（按设置页「服务」里的翻译模板在浏览器打开）。点右上角 <code>×</code> 关闭气泡；气泡底部会注明「仅本次发送到 … · 不保存」。目标语言默认「自动」：中文译成英文，其它语言（含日语、韩语）译成简体中文；也可在设置页「通用 → 划词即译 → 目标语言」指定简体中文、繁体中文、英语、日语、韩语、法语、德语、西班牙语或俄语。翻译失败时气泡会给出原因，并提供「改用网页翻译」与「重试」。不想用气泡的话，关掉「动作栏内译文浮窗」即可回到网页翻译。</div>
+          </details>
+          <details>
+            <summary>免费翻译接口稳定吗？会上传我选中的文字吗？<span class="plus" aria-hidden="true"></span></summary>
+            <div class="faq-body">默认使用免费接口：先尝试 Google 翻译，失败（限流、被拦截或网络不通）时自动改用必应翻译，无需任何密钥，适合日常查词与短句；但免费接口由第三方提供，可能偶发限流或短时不可用，气泡会如实报错。对稳定性或隐私有更高要求时，可在设置页「通用 → 划词即译 → 翻译接口」改为 <b>DeepL API</b>（填写 API 密钥，免费版以 <code>:fx</code> 结尾的密钥自动走 <code>api-free.deepl.com</code>）或 <b>LibreTranslate</b>（填写自建或第三方实例的地址与可选 API 密钥）。密钥保存在 Windows 凭据管理器（目标名 <code>PopDock:translate_api_key</code>），不会写入 <code>config.json</code>，清除密钥也在同一张卡片里操作。隐私方面：只有你点击「翻译」（或在气泡里点「重试」）时，选中的原文才会发送给当前接口，PopDock 本身不保存译文、也不后台上传原文；气泡与设置页都会标出译文来自哪个接口，真正做到离线处理请使用自建 LibreTranslate 或改用网页翻译。</div>
           </details>
           <details>
             <summary>可以用快捷键呼出动作栏吗？<span class="plus" aria-hidden="true"></span></summary>
@@ -1162,7 +1186,7 @@
       "use strict";
 
       /* ---------- download links & nav state ---------- */
-      var latest = "https://github.com/zyhcs/popdock/releases/download/v0.11.0/PopDock_0.11.0_x64-setup.exe";
+      var latest = "https://github.com/zyhcs/popdock/releases/download/v0.12.0/PopDock_0.12.0_x64-setup.exe";
       var dl = document.getElementById("download-link");
       var setup = document.getElementById("setup-link");
       if (dl) dl.href = latest;
@@ -1559,8 +1583,8 @@
           },
           translate: {
             n: "05", title: "英文句子，随手翻译",
-            desc: "读到喜欢的英文句子，选中它点「翻译」，浏览器里直接给出中文译文，阅读节奏不被打断。",
-            steps: ["选中英文句子", "点「翻译」", "浏览器里直接看到中文译文"],
+            desc: "读到喜欢的英文句子，选中它点「翻译」——现在默认直接在动作栏下方浮出译文气泡，可复制、替换选区或朗读；下方录屏展示的是网页翻译方式，点气泡里的「网页翻译」即可打开浏览器译文。",
+            steps: ["选中英文句子", "点「翻译」，译文在动作栏下方浮出", "复制、替换选区，或点「网页翻译」打开浏览器"],
             video: "assets/demos/translate.mp4", poster: "assets/demos/translate.jpg",
             alt: "真实操作录屏：选中英文句子后点击翻译，浏览器打开中文译文"
           },

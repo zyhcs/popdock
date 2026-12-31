@@ -3,6 +3,8 @@ mod config;
 mod history;
 mod hook;
 mod log;
+mod secret;
+mod translate;
 mod update;
 mod win;
 
@@ -160,6 +162,7 @@ fn position_bar(
     state: State<'_, AppState>,
     width: f64,
     height: f64,
+    bar_height: Option<f64>,
 ) -> Result<(), String> {
     let bar = app
         .get_webview_window("bar")
@@ -188,7 +191,13 @@ fn position_bar(
     let pad_top = (pad_top_css * scale).round() as i32;
     let pad_bottom = (pad_bottom_css * scale).round() as i32;
     let gap = (10.0 * scale).round() as i32;
-    let bar_h = (h - pad_top - pad_bottom).max(1);
+    // `height` is the whole window (bar + optional translation bubble); the
+    // bar itself is anchored to the cursor, so its own height is passed in
+    // separately and the window simply grows downward for the bubble.
+    let bar_h = match bar_height {
+        Some(bh) => (bh * scale).round().max(1.0) as i32,
+        None => (h - pad_top - pad_bottom).max(1),
+    };
 
     // Bar placement relative to the cursor: below / above / auto (below, or
     // above when it would overflow the bottom of the work area).
@@ -628,6 +637,71 @@ fn open_url(url: String) -> Result<(), String> {
         return Err("unsupported url scheme".into());
     }
     open::that(url).map_err(|e| e.to_string())
+}
+
+/// Windows Credential Manager entry for the custom translation API key.
+const TRANSLATE_KEY_CRED: &str = "PopDock:translate_api_key";
+
+/// Store (or clear, with an empty string) the custom translation API key in
+/// Windows Credential Manager. Returns whether a key is stored afterwards.
+#[tauri::command]
+fn set_translate_key(key: String) -> Result<bool, String> {
+    let k = key.trim();
+    if k.is_empty() {
+        secret::delete(TRANSLATE_KEY_CRED)?;
+        log::log("translate: api key cleared");
+        return Ok(false);
+    }
+    secret::set(TRANSLATE_KEY_CRED, k)?;
+    log::log("translate: api key saved to credential manager");
+    Ok(true)
+}
+
+#[tauri::command]
+fn has_translate_key() -> bool {
+    secret::get(TRANSLATE_KEY_CRED).is_some()
+}
+
+/// Translate the selection for the in-place bubble. Runs the HTTP request on
+/// a blocking thread so the UI stays responsive; the text is only sent to
+/// the configured provider for this single request.
+#[tauri::command]
+async fn translate_selection(
+    app: AppHandle,
+    text: String,
+) -> Result<translate::TranslateResult, String> {
+    let cfg = {
+        let st = app.state::<AppState>();
+        let c = st.config.lock().unwrap().clone();
+        c
+    };
+    let key = if cfg.translate_provider == "auto" {
+        None
+    } else {
+        secret::get(TRANSLATE_KEY_CRED)
+    };
+    log::log(format!(
+        "translate_selection: {} chars provider={} target={}",
+        text.chars().count(),
+        cfg.translate_provider,
+        cfg.translate_target
+    ));
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        translate::translate(&cfg, &text, key.as_deref())
+    })
+    .await
+    .map_err(|e| format!("翻译线程异常：{e}"))?;
+    match &res {
+        Ok(r) => log::log(format!(
+            "translate ok: provider={} {} -> {} ({} chars)",
+            r.provider_id,
+            r.source,
+            r.target_lang,
+            r.text.chars().count()
+        )),
+        Err(e) => log::log(format!("translate failed: {e}")),
+    }
+    res
 }
 
 /// Expand `%VAR%` segments against the process environment.
@@ -1777,6 +1851,9 @@ pub fn run() {
             paste_text,
             open_url,
             open_in_folder,
+            translate_selection,
+            set_translate_key,
+            has_translate_key,
             speak,
             show_settings,
             show_history,

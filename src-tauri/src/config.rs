@@ -88,6 +88,20 @@ pub struct Config {
     pub chip_show_status: bool,
     #[serde(default = "default_true")]
     pub chip_show_close: bool,
+    /// Show the in-place translation bubble under the action bar when clicking
+    /// "翻译" (off = open the web translation template in the browser).
+    #[serde(default = "default_true")]
+    pub translate_popup: bool,
+    /// Target language for the translation bubble: "auto" or a code from
+    /// `translate::TARGET_LANGS`.
+    #[serde(default = "default_translate_target")]
+    pub translate_target: String,
+    /// "auto" (free providers with fallback) | "deepl" | "libre".
+    #[serde(default = "default_translate_provider")]
+    pub translate_provider: String,
+    /// Optional custom endpoint for the selected provider; empty = default.
+    #[serde(default)]
+    pub translate_api_url: String,
     /// Config schema revision used for one-time migrations. Field-level
     /// default (0) so configs from older versions trigger `migrate`.
     #[serde(default)]
@@ -124,11 +138,19 @@ fn default_chip_size() -> String {
     "standard".into()
 }
 
+fn default_translate_target() -> String {
+    "auto".into()
+}
+
+fn default_translate_provider() -> String {
+    "auto".into()
+}
+
 fn default_true() -> bool {
     true
 }
 
-pub const CONFIG_REV: u32 = 6;
+pub const CONFIG_REV: u32 = 7;
 
 impl Default for Config {
     fn default() -> Self {
@@ -176,6 +198,10 @@ impl Default for Config {
             chip_show_preview: true,
             chip_show_status: true,
             chip_show_close: true,
+            translate_popup: true,
+            translate_target: default_translate_target(),
+            translate_provider: default_translate_provider(),
+            translate_api_url: String::new(),
             config_rev: CONFIG_REV,
         }
     }
@@ -267,6 +293,17 @@ fn migrate(cfg: &mut Config) {
         }
         cfg.config_rev = 6;
     }
+    if cfg.config_rev < 7 {
+        // v0.12.0 added the in-place translation bubble; serde defaults enable
+        // it with auto target and the free provider fallback.
+        if cfg.translate_target.trim().is_empty() {
+            cfg.translate_target = default_translate_target();
+        }
+        if cfg.translate_provider.trim().is_empty() {
+            cfg.translate_provider = default_translate_provider();
+        }
+        cfg.config_rev = 7;
+    }
 }
 
 pub fn save(app: &AppHandle, cfg: &Config) -> Result<(), String> {
@@ -315,7 +352,7 @@ mod tests {
         let json = r#"{"config_rev":5,"search_engine":"google","translate_engine":"bing","enabled_actions":["copy","search","translate"]}"#;
         let mut cfg: Config = serde_json::from_str(json).unwrap();
         migrate(&mut cfg);
-        assert_eq!(cfg.config_rev, 6);
+        assert_eq!(cfg.config_rev, CONFIG_REV);
         assert_eq!(cfg.search_template, "https://www.google.com/search?q={query}");
         assert!(cfg.translate_template.starts_with("https://www.bing.com/translator"));
         for id in CONTEXT_ACTIONS {
@@ -332,6 +369,29 @@ mod tests {
         migrate(&mut cfg);
         assert_eq!(cfg.search_template, "https://example.com/?q={query}");
         assert_eq!(cfg.enabled_actions, vec!["copy".to_string()]);
+    }
+
+    #[test]
+    fn rev6_config_gets_translate_bubble_defaults() {
+        let json = r#"{"config_rev":6,"enabled_actions":["copy","translate"]}"#;
+        let mut cfg: Config = serde_json::from_str(json).unwrap();
+        migrate(&mut cfg);
+        assert_eq!(cfg.config_rev, 7);
+        assert!(cfg.translate_popup);
+        assert_eq!(cfg.translate_target, "auto");
+        assert_eq!(cfg.translate_provider, "auto");
+        assert_eq!(cfg.translate_api_url, "");
+    }
+
+    #[test]
+    fn translate_settings_round_trip() {
+        let json = r#"{"config_rev":7,"translate_popup":false,"translate_target":"ja","translate_provider":"deepl","translate_api_url":"https://proxy.example/v2/translate"}"#;
+        let mut cfg: Config = serde_json::from_str(json).unwrap();
+        migrate(&mut cfg);
+        assert!(!cfg.translate_popup);
+        assert_eq!(cfg.translate_target, "ja");
+        assert_eq!(cfg.translate_provider, "deepl");
+        assert_eq!(cfg.translate_api_url, "https://proxy.example/v2/translate");
     }
 
     #[test]

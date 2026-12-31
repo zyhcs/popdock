@@ -20,12 +20,17 @@ import {
   urlEncode,
 } from "./smart";
 
-export interface ActionOutcome {
-  kind: "info";
-  message: string;
-  /** Optional CSS colour shown as a swatch in the info bubble (colour preview). */
-  swatch?: string;
-}
+export type ActionOutcome =
+  | {
+      kind: "info";
+      message: string;
+      /** Optional CSS colour shown as a swatch in the info bubble (colour preview). */
+      swatch?: string;
+    }
+  | {
+      /** The bar renders the in-place translation bubble for the selection. */
+      kind: "translate";
+    };
 
 export type ActionGroup = "clipboard" | "web" | "tools" | "smart";
 
@@ -72,12 +77,12 @@ function templateUrl(template: string, query: string, fallback: string): string 
 }
 
 /** Append an entry to the persistent history panel (best effort). */
-function recordHistory(kind: string, text: string, url?: string) {
+export function recordHistory(kind: string, text: string, url?: string) {
   if (!text || !text.trim()) return;
   void invoke("history_add", { kind, text, url: url ?? null }).catch(() => {});
 }
 
-function clampText(text: string, config: Config): string {
+export function clampText(text: string, config: Config): string {
   const limit = Math.max(100, config.max_text_length || 4000);
   return text.length > limit ? text.slice(0, limit) : text;
 }
@@ -100,6 +105,17 @@ function countStats(text: string): string {
   const words = cjk + latinWords;
   const lines = text.split(/\r?\n/).length;
   return `字数 ${words} · 字符 ${chars}（不含空白 ${nonSpace}）· 行数 ${lines}`;
+}
+
+/** Open the configured web translation template in the default browser. */
+export async function openWebTranslate(text: string, config: Config): Promise<void> {
+  const url = templateUrl(
+    config.translate_template,
+    clampText(text.trim(), config),
+    DEFAULT_TRANSLATE_TEMPLATE,
+  );
+  await invoke("open_url", { url });
+  recordHistory("translate", text.trim(), url);
 }
 
 export const ACTIONS: ActionDef[] = [
@@ -189,7 +205,7 @@ export const ACTIONS: ActionDef[] = [
   {
     id: "translate",
     label: "翻译",
-    hint: "按翻译模板打开网页翻译（可在设置里自定义服务）",
+    hint: "在动作栏下方直接显示译文，可复制、替换或朗读（可在设置里改为网页翻译）",
     group: "web",
     icon: {
       svg: svg(
@@ -197,13 +213,10 @@ export const ACTIONS: ActionDef[] = [
       ),
     },
     run: async (text, config) => {
-      const url = templateUrl(
-        config.translate_template,
-        clampText(text.trim(), config),
-        DEFAULT_TRANSLATE_TEMPLATE,
-      );
-      await invoke("open_url", { url });
-      recordHistory("translate", text.trim(), url);
+      if (config.translate_popup !== false) {
+        return { kind: "translate" };
+      }
+      await openWebTranslate(text, config);
     },
   },
   {

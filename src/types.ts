@@ -62,6 +62,14 @@ export interface Config {
   chip_show_preview: boolean;
   chip_show_status: boolean;
   chip_show_close: boolean;
+  /** Show the in-place translation bubble under the action bar when translating. */
+  translate_popup: boolean;
+  /** Target language for the bubble: "auto" or a language code ("zh-CN", "en", …). */
+  translate_target: string;
+  /** "auto" (free providers with fallback) | "deepl" | "libre". */
+  translate_provider: string;
+  /** Optional custom endpoint for the selected provider; empty = default. */
+  translate_api_url: string;
 }
 
 export const DEFAULT_CONFIG: Config = {
@@ -104,7 +112,7 @@ export const DEFAULT_CONFIG: Config = {
   bar_position: "auto",
   tooltip_position: "above",
   auto_check_update: true,
-  config_rev: 6,
+  config_rev: 7,
   history_enabled: true,
   history_retention_days: 30,
   history_max_entries: 1000,
@@ -128,4 +136,8 @@ export const DEFAULT_CONFIG: Config = {
   chip_show_preview: true,
   chip_show_status: true,
   chip_show_close: true,
+  translate_popup: true,
+  translate_target: "auto",
+  translate_provider: "auto",
+  translate_api_url: "",
 };
