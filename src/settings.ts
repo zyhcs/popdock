@@ -10,6 +10,7 @@ import {
   type AiPreset,
   type BarPosition,
   type Config,
+  type DetectedModel,
   type DetectedTool,
   type ThemeMode,
   type TooltipPosition,
@@ -80,6 +81,7 @@ const aiCliCommand = $<HTMLInputElement>("ai-cli-command");
 const aiAcpCommand = $<HTMLInputElement>("ai-acp-command");
 const aiDetectCli = $<HTMLDivElement>("ai-detect-cli");
 const aiDetectAcp = $<HTMLDivElement>("ai-detect-acp");
+const aiCliModels = $<HTMLDivElement>("ai-cli-models");
 const aiTestBtn = $<HTMLButtonElement>("ai-test");
 const aiTestStatus = $<HTMLDivElement>("ai-test-status");
 const aiPresetsEl = $<HTMLDivElement>("ai-presets");
@@ -494,6 +496,7 @@ function renderAi() {
     aiKeyStatus.textContent = "尚未填写密钥";
     aiKeyStatus.className = "key-status";
   }
+  renderAiModels();
   renderAiPresets();
 }
 
@@ -580,6 +583,7 @@ function renderAiDetect() {
       aiCliCommand.value = cmd;
       config.ai_cli_command = cmd;
       markDirty();
+      renderAiModels();
     },
     () => aiCliCommand.value,
   );
@@ -593,6 +597,140 @@ function renderAiDetect() {
     },
     () => aiAcpCommand.value,
   );
+}
+
+// ---------------------------------------------------------------------------
+// Model selection ("选择模型" chips for tools that expose a model list)
+// ---------------------------------------------------------------------------
+
+/** Tool executables whose model list PopDock can enumerate. */
+const MODEL_SOURCE_EXES = new Set(["agy", "ollama"]);
+
+/** Cached model list keyed by executable base name. */
+const aiModelCache = new Map<string, DetectedModel[]>();
+let aiModelsLoading = false;
+
+/** First token of a command, reduced to a lowercase bare executable name. */
+function cliExeBase(cmd: string): string {
+  const first = cmd.trim().split(/\s+/)[0] || "";
+  const base = first.split(/[\\/]/).pop() || "";
+  return base.replace(/\.exe$/i, "").toLowerCase();
+}
+
+/** The model id the command currently points at, if recognisable. */
+function currentModelId(cmd: string, exe: string): string | null {
+  if (exe === "ollama") {
+    const m = cmd.match(/\brun\s+(\S+)/);
+    return m ? m[1] : null;
+  }
+  const m = cmd.match(/--model\s+(\S+)/);
+  return m ? m[1] : null;
+}
+
+/** Rewrite the command so it runs with the chosen model. */
+function applyModelToCommand(cmd: string, exe: string, id: string): string {
+  if (exe === "ollama") {
+    const m = cmd.match(/^(\s*ollama\s+run\s+)(\S+)(.*)$/);
+    if (m) return `${m[1]}${id}${m[3]}`;
+    return `${cmd.trimEnd()} ${id}`;
+  }
+  const stripped = cmd.replace(/\s+--model\s+\S+/g, "").trimEnd();
+  return `${stripped} --model ${id}`;
+}
+
+/** Render the model chips under the CLI command input (hidden when the
+ * command's executable does not expose an enumerable model list). */
+function renderAiModels() {
+  const exe = cliExeBase(aiCliCommand.value);
+  if (!MODEL_SOURCE_EXES.has(exe)) {
+    aiCliModels.hidden = true;
+    aiCliModels.textContent = "";
+    return;
+  }
+  aiCliModels.hidden = false;
+  aiCliModels.textContent = "";
+  const models = aiModelCache.get(exe);
+  const line = document.createElement("div");
+  line.className = "ai-detect-line";
+  if (aiModelsLoading) {
+    line.textContent = "正在获取模型列表…（agy 首次抓取约需半分钟，请稍候）";
+    aiCliModels.appendChild(line);
+    return;
+  }
+  if (!models) {
+    line.textContent =
+      exe === "agy"
+        ? "可以指定 Antigravity 的模型："
+        : "可以指定 Ollama 已下载的模型：";
+    aiCliModels.appendChild(line);
+    const chips = document.createElement("div");
+    chips.className = "ai-chips";
+    const fetch = document.createElement("button");
+    fetch.type = "button";
+    fetch.className = "ai-chip";
+    fetch.textContent = "⌄ 获取模型列表";
+    fetch.addEventListener("click", () => {
+      void fetchAiModels(exe);
+    });
+    chips.appendChild(fetch);
+    aiCliModels.appendChild(chips);
+    return;
+  }
+  if (models.length === 0) {
+    line.textContent = "没有取到模型列表（工具可能还没登录或没有可用模型）";
+    aiCliModels.appendChild(line);
+    return;
+  }
+  const current = currentModelId(aiCliCommand.value, exe);
+  line.textContent = `点击选用模型（${models.length} 个）：`;
+  aiCliModels.appendChild(line);
+  const chips = document.createElement("div");
+  chips.className = "ai-chips";
+  for (const m of models) {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "ai-chip";
+    chip.textContent = m.label;
+    chip.title = m.id;
+    chip.classList.toggle("on", current === m.id);
+    chip.addEventListener("click", () => {
+      aiCliCommand.value = applyModelToCommand(aiCliCommand.value, exe, m.id);
+      config.ai_cli_command = aiCliCommand.value.trim();
+      markDirty();
+      renderAiModels();
+    });
+    chips.appendChild(chip);
+  }
+  const refresh = document.createElement("button");
+  refresh.type = "button";
+  refresh.className = "ai-chip rerun";
+  refresh.textContent = "↻ 刷新";
+  refresh.addEventListener("click", () => {
+    aiModelCache.delete(exe);
+    renderAiModels();
+    void fetchAiModels(exe);
+  });
+  chips.appendChild(refresh);
+  aiCliModels.appendChild(chips);
+}
+
+/** Ask the backend for the tool's model list and cache the result. */
+async function fetchAiModels(exe: string) {
+  if (aiModelsLoading) return;
+  aiModelsLoading = true;
+  renderAiModels();
+  try {
+    const models = await invoke<DetectedModel[]>("ai_list_models", {
+      command: aiCliCommand.value.trim(),
+    });
+    aiModelCache.set(exe, models);
+  } catch (err) {
+    console.error(err);
+    aiModelCache.set(exe, []);
+  } finally {
+    aiModelsLoading = false;
+    renderAiModels();
+  }
 }
 
 /** Grow a prompt textarea to fit its content (capped, resizable by hand). */
@@ -1223,6 +1361,7 @@ aiApiKey.addEventListener("input", () => {
 aiCliCommand.addEventListener("input", () => {
   config.ai_cli_command = aiCliCommand.value.trim();
   markDirty();
+  renderAiModels();
 });
 
 aiAcpCommand.addEventListener("input", () => {

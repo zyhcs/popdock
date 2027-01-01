@@ -609,7 +609,7 @@
       <div class="wrap">
         <div class="hero-grid">
           <div class="hero-copy">
-            <span class="pill"><span class="ver">v0.13.1</span>Windows 10 / 11 · 免费开源</span>
+            <span class="pill"><span class="ver">v0.13.2</span>Windows 10 / 11 · 免费开源</span>
             <h1>选中文字，<br /><span class="grad-text">即刻唤出动作栏。</span></h1>
             <p class="hero-lead">PopDock 常驻系统托盘。在任意应用里划选或双击选中一段文字，鼠标旁立刻浮现一条毛玻璃质感的悬浮动作栏：复制、贴到屏幕、搜索、翻译、AI 润色、朗读、整理文本、字数统计……一步完成，而且不抢焦点。</p>
             <div class="hero-cta">
@@ -1011,7 +1011,7 @@
             </div>
             <div class="gcopy">
               <h3>AI 接入与提示词模板</h3>
-              <p>「API / 本地 CLI / ACP Agent」三种接入方式随选随配：API 内置 OpenAI、DeepSeek、通义千问、Kimi、硅基流动、智谱与 Ollama 预设；本地 CLI / ACP 模式会自动检测本机已装的 AI 工具（Antigravity 的 agy、OpenCode、Gemini CLI、Ollama 等），点一下芯片就填好推荐命令；4 个内置提示词模板可改名、改提示词或恢复默认，还能新增自定义 AI 动作，每个模板对应动作栏里的一个独立按钮。</p>
+              <p>「API / 本地 CLI / ACP Agent」三种接入方式随选随配：API 内置 OpenAI、DeepSeek、通义千问、Kimi、硅基流动、智谱与 Ollama 预设；本地 CLI / ACP 模式会自动检测本机已装的 AI 工具（Antigravity 的 agy、OpenCode、Gemini CLI、Ollama 等），点一下芯片就填好推荐命令，agy 与 Ollama 还能一键获取模型列表、点模型芯片自动改写命令（<code>--model</code> / <code>run &lt;模型&gt;</code>）；4 个内置提示词模板可改名、改提示词或恢复默认，还能新增自定义 AI 动作，每个模板对应动作栏里的一个独立按钮。</p>
             </div>
           </article>
 
@@ -1090,12 +1090,12 @@
               <div class="dl-file">
                 <div class="ext">EXE</div>
                 <div>
-                  <div class="fname">PopDock_0.13.1_x64-setup.exe</div>
+                  <div class="fname">PopDock_0.13.2_x64-setup.exe</div>
                   <div class="fmeta">NSIS 安装包 · 约 1.5 MB · Windows 10 / 11 x64</div>
                 </div>
               </div>
               <div class="dl-actions">
-                <a id="setup-link" class="btn btn-primary" href="https://github.com/zyhcs/popdock/releases/download/v0.13.1/PopDock_0.13.1_x64-setup.exe">
+                <a id="setup-link" class="btn btn-primary" href="https://github.com/zyhcs/popdock/releases/download/v0.13.2/PopDock_0.13.2_x64-setup.exe">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                   下载安装包
                 </a>
@@ -1162,7 +1162,7 @@
           </details>
           <details>
             <summary>AI 动作会上传我选中的文字吗？支持哪些接入方式？<span class="plus" aria-hidden="true"></span></summary>
-            <div class="faq-body">只有你点击动作栏里的 AI 按钮（或设置页的「测试连接」）时，选中的文字才会被处理：API 模式下发送给你配置的接口（如 OpenAI、DeepSeek、通义千问，或本机 Ollama），本地 CLI / ACP 模式下只在本机进程之间通过标准输入或 stdio 传递。首次使用前气泡里会先给出明确确认并记住选择；PopDock 不保存你的原文与 AI 回复，也不会在后台自动上传。接口和密钥都在设置页「通用 → AI 动作」：API 模式支持任意兼容 OpenAI Chat Completions 的服务，内置 OpenAI、DeepSeek、通义千问、Kimi、硅基流动、智谱与本机 Ollama 预设，密钥保存在 Windows 凭据管理器（<code>PopDock:ai_api_key</code>），不写入 <code>config.json</code>；本地 CLI 模式填写如 <code>ollama run qwen3</code>、<code>claude -p</code> 的命令，提示词默认走标准输入，命令里写了 <code>{prompt}</code> 则把提示词作为单个参数传入；ACP 模式填写如 <code>claude-code-acp</code> 的 Agent 命令，通过 JSON-RPC over stdio 通信，PopDock 只读取 Agent 回复的文本，Agent 请求的工具权限会被拒绝。本地 CLI / ACP 模式还会自动检测本机已安装的工具（Antigravity 的 agy、OpenCode、Claude Code、Gemini CLI、Codex、Qwen Code、Ollama 等），点一下芯片即可填入推荐命令。生成过程中点气泡右上角 <code>×</code> 或隐藏动作栏都会立即停止。</div>
+            <div class="faq-body">只有你点击动作栏里的 AI 按钮（或设置页的「测试连接」）时，选中的文字才会被处理：API 模式下发送给你配置的接口（如 OpenAI、DeepSeek、通义千问，或本机 Ollama），本地 CLI / ACP 模式下只在本机进程之间通过标准输入或 stdio 传递。首次使用前气泡里会先给出明确确认并记住选择；PopDock 不保存你的原文与 AI 回复，也不会在后台自动上传。接口和密钥都在设置页「通用 → AI 动作」：API 模式支持任意兼容 OpenAI Chat Completions 的服务，内置 OpenAI、DeepSeek、通义千问、Kimi、硅基流动、智谱与本机 Ollama 预设，密钥保存在 Windows 凭据管理器（<code>PopDock:ai_api_key</code>），不写入 <code>config.json</code>；本地 CLI 模式填写如 <code>ollama run qwen3</code>、<code>claude -p</code> 的命令，提示词默认走标准输入，命令里写了 <code>{prompt}</code> 则把提示词作为单个参数传入；ACP 模式填写如 <code>claude-code-acp</code> 的 Agent 命令，通过 JSON-RPC over stdio 通信，PopDock 只读取 Agent 回复的文本，Agent 请求的工具权限会被拒绝。本地 CLI / ACP 模式还会自动检测本机已安装的工具（Antigravity 的 agy、OpenCode、Claude Code、Gemini CLI、Codex、Qwen Code、Ollama 等），点一下芯片即可填入推荐命令；命令指向 agy 或 Ollama 时还可以获取模型列表、点芯片切换模型。生成过程中点气泡右上角 <code>×</code> 或隐藏动作栏都会立即停止。</div>
           </details>
           <details>
             <summary>AI 的提示词能改吗？怎么新增自己的 AI 动作？<span class="plus" aria-hidden="true"></span></summary>
@@ -1221,7 +1221,7 @@
       "use strict";
 
       /* ---------- download links & nav state ---------- */
-      var latest = "https://github.com/zyhcs/popdock/releases/download/v0.13.1/PopDock_0.13.1_x64-setup.exe";
+      var latest = "https://github.com/zyhcs/popdock/releases/download/v0.13.2/PopDock_0.13.2_x64-setup.exe";
       var dl = document.getElementById("download-link");
       var setup = document.getElementById("setup-link");
       if (dl) dl.href = latest;

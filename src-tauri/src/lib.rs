@@ -883,6 +883,25 @@ fn ai_detect_tools() -> Vec<ai::DetectedTool> {
     tools
 }
 
+/// Settings page "选择模型": enumerate the models offered by the executable in
+/// the current CLI command (`agy models`, `ollama list`). Runs on a worker
+/// thread because `agy` needs tens of seconds for its first fetch.
+#[tauri::command]
+async fn ai_list_models(command: String) -> Result<Vec<ai::DetectedModel>, String> {
+    let exe = ai::split_command_line(&command)
+        .ok()
+        .and_then(|parts| parts.first().cloned())
+        .filter(|e| !e.trim().is_empty())
+        .ok_or_else(|| "命令还没有填写，先填好本地 CLI 命令再获取模型列表".to_string())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let models = ai::list_models_for(&exe);
+        log::log(format!("ai_list_models: exe={exe} n={}", models.len()));
+        models
+    })
+    .await
+    .map_err(|e| format!("获取模型列表的线程异常：{e}"))
+}
+
 /// Expand `%VAR%` segments against the process environment.
 pub(crate) fn expand_env_vars(input: &str) -> String {
     let mut out = String::new();
@@ -2037,6 +2056,7 @@ pub fn run() {
             ai_cancel,
             ai_test,
             ai_detect_tools,
+            ai_list_models,
             set_ai_key,
             has_ai_key,
             speak,

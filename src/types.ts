@@ -26,6 +26,12 @@ export interface DetectedTool {
   acp: string | null;
 }
 
+/** A model enumerated from an installed CLI tool (`agy models`, `ollama list`). */
+export interface DetectedModel {
+  id: string;
+  label: string;
+}
+
 /** Built-in AI presets; keep in sync with `default_ai_presets()` in config.rs. */
 export const DEFAULT_AI_PRESETS: AiPreset[] = [
   {

@@ -775,6 +775,134 @@ pub fn detect_installed_tools() -> Vec<DetectedTool> {
     found
 }
 
+// ---------------------------------------------------------------------------
+// Model enumeration ("选择模型" chips for detected tools)
+// ---------------------------------------------------------------------------
+
+/// Hard deadline for fetching a tool's model list (`agy models` needs ~40s on
+/// first run; anything beyond this is treated as a wedged process).
+const MODEL_LIST_TIMEOUT_SECS: u64 = 90;
+
+/// A selectable model offered by an installed CLI tool (from `agy models`,
+/// `ollama list`, ...), rendered as a chip under the command input.
+#[derive(Clone, serde::Serialize, Debug, PartialEq)]
+pub struct DetectedModel {
+    pub id: String,
+    pub label: String,
+}
+
+/// Whether this executable exposes an enumerable model list, and which
+/// known tool it is. Accepts bare names and full paths.
+pub fn model_source_exe(exe: &str) -> Option<&'static str> {
+    let base = exe.rsplit(['\\', '/']).next().unwrap_or(exe);
+    let stem = std::path::Path::new(base)
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| base.to_string())
+        .to_ascii_lowercase();
+    match stem.as_str() {
+        "ollama" => Some("ollama"),
+        "agy" => Some("agy"),
+        _ => None,
+    }
+}
+
+/// Parse the TSV output of `agy models` (`id\tdisplay name`); header-ish
+/// progress lines without a tab are ignored.
+fn parse_agy_models(out: &str) -> Vec<DetectedModel> {
+    out.lines()
+        .filter_map(|line| {
+            let (id, label) = line.trim().split_once('\t')?;
+            let id = id.trim();
+            if id.is_empty() || id.contains(' ') {
+                return None;
+            }
+            let label = label.trim();
+            Some(DetectedModel {
+                id: id.to_string(),
+                label: if label.is_empty() {
+                    id.to_string()
+                } else {
+                    label.to_string()
+                },
+            })
+        })
+        .collect()
+}
+
+/// Parse `ollama list` (header row + whitespace-separated columns).
+fn parse_ollama_models(out: &str) -> Vec<DetectedModel> {
+    out.lines()
+        .skip(1) // header row: NAME ID SIZE MODIFIED
+        .filter_map(|line| {
+            let id = line.split_whitespace().next()?.to_string();
+            (!id.is_empty()).then(|| DetectedModel {
+                label: id.clone(),
+                id,
+            })
+        })
+        .collect()
+}
+
+/// Run a command capturing stdout with a hard deadline, so a wedged CLI can
+/// never hang the settings page. Returns `None` on spawn failure or timeout.
+fn capture_with_deadline(exe: &str, args: &[&str], timeout: u64) -> Option<String> {
+    let args: Vec<String> = args.iter().map(|s| (*s).to_string()).collect();
+    let mut cmd = build_command(exe, &args);
+    let mut child = cmd
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let mut out = child.stdout.take()?;
+    let buf = Arc::new(Mutex::new(String::new()));
+    let reader_buf = Arc::clone(&buf);
+    std::thread::spawn(move || {
+        let mut tmp = [0u8; 4096];
+        let mut text = String::new();
+        while let Ok(n) = out.read(&mut tmp) {
+            if n == 0 {
+                break;
+            }
+            text.push_str(&String::from_utf8_lossy(&tmp[..n]));
+        }
+        *reader_buf.lock().unwrap() = text;
+    });
+    let deadline = Instant::now() + Duration::from_secs(timeout);
+    loop {
+        if Instant::now() >= deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            return None;
+        }
+        if let Ok(Some(_)) = child.try_wait() {
+            // Give the reader thread a moment to finish draining the pipe.
+            std::thread::sleep(Duration::from_millis(150));
+            return Some(buf.lock().unwrap().clone());
+        }
+        std::thread::sleep(Duration::from_millis(150));
+    }
+}
+
+/// Enumerate the models a detected CLI offers. Blocking; call from a worker
+/// thread. Unknown tools return an empty list.
+pub fn list_models_for(exe: &str) -> Vec<DetectedModel> {
+    match model_source_exe(exe) {
+        Some("ollama") => ollama_models()
+            .into_iter()
+            .map(|id| DetectedModel {
+                label: id.clone(),
+                id,
+            })
+            .collect(),
+        Some("agy") => capture_with_deadline("agy", &["models"], MODEL_LIST_TIMEOUT_SECS)
+            .map(|out| parse_agy_models(&out))
+            .unwrap_or_default(),
+        _ => Vec::new(),
+    }
+}
+
 /// Incremental UTF-8 decoder so multi-byte characters split across chunk
 /// boundaries are never torn apart in the streamed text.
 #[derive(Default)]
@@ -1603,5 +1731,33 @@ mod tests {
         let (exe, _, _, cli, _) = KNOWN_TOOLS.iter().find(|t| t.0 == "ollama").unwrap();
         assert_eq!(cli.unwrap(), "", "ollama cli command must be dynamic");
         let _ = exe;
+    }
+
+    #[test]
+    fn model_lists_are_parsed_from_tool_output() {
+        let agy = parse_agy_models("Fetching available models...\ngemini-helium-high\tGemini Helium (High)\ngemini-4-hydrogen-low\tGemini Hydrogen (Low)\n\n");
+        assert_eq!(agy.len(), 2);
+        assert_eq!(agy[0].id, "gemini-helium-high");
+        assert_eq!(agy[0].label, "Gemini Helium (High)");
+        assert_eq!(agy[1].id, "gemini-4-hydrogen-low");
+
+        let ollama = parse_ollama_models("NAME\tID\tSIZE\tMODIFIED\nqwen3:8b\tabc123\t5.2 GB\t3 hours ago\nllama3\tdef\t4.7 GB\t2 days ago\n");
+        assert_eq!(ollama.len(), 2);
+        assert_eq!(ollama[0].id, "qwen3:8b");
+        assert_eq!(ollama[0].label, "qwen3:8b");
+
+        // Lines without a tab are progress chatter, not models.
+        assert!(parse_agy_models("Fetching...").is_empty());
+        assert!(parse_agy_models("").is_empty());
+    }
+
+    #[test]
+    fn model_source_exe_matches_paths_and_variants() {
+        assert_eq!(model_source_exe("agy"), Some("agy"));
+        assert_eq!(model_source_exe(r"C:\Users\x\AppData\Local\agy\bin\agy.exe"), Some("agy"));
+        assert_eq!(model_source_exe("OLLAMA"), Some("ollama"));
+        assert_eq!(model_source_exe("ollama.cmd"), Some("ollama"));
+        assert_eq!(model_source_exe("claude"), None);
+        assert_eq!(model_source_exe("opencode"), None);
     }
 }
