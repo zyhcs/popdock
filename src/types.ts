@@ -38,7 +38,7 @@ export const DEFAULT_AI_PRESETS: AiPreset[] = [
     id: "ai_polish",
     name: "润色",
     prompt:
-      "请润色下面这段文字：保持原意与原有语言，使表达更通顺、自然、得体，修正错别字与标点；只输出润色后的文字，不要解释。\n\n{text}",
+      "请对下面这段文字做明显的语言润色：在完全保留原意、事实和原有语言的前提下，主动优化措辞、句式节奏与搭配，消除重复、啰嗦和生硬表达，让文字更精炼、流畅、有质感；不要只改标点或个别字词，也不要扩写或改写事实。只输出润色后的文字，不要解释、标题或引号。\n\n{text}",
     builtin: true,
   },
   {
@@ -188,7 +188,7 @@ export const DEFAULT_CONFIG: Config = {
   bar_position: "auto",
   tooltip_position: "above",
   auto_check_update: true,
-  config_rev: 8,
+  config_rev: 9,
   history_enabled: true,
   history_retention_days: 30,
   history_max_entries: 1000,

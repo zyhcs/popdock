@@ -619,7 +619,7 @@ fn free_chain(agent: &ureq::Agent, text: &str, target: &str) -> Result<Translate
         }
     }
     Err(format!(
-        "免费翻译接口暂时不可用（{}）。可在「设置 → 通用 → 划词即译」改用 DeepL 或 LibreTranslate。",
+        "免费翻译接口暂时不可用（{}）。可在「设置 → 划词即译」改用 DeepL 或 LibreTranslate。",
         errs.join("；")
     ))
 }
@@ -649,7 +649,7 @@ pub fn translate(
             let k = key
                 .map(str::trim)
                 .filter(|k| !k.is_empty())
-                .ok_or("尚未填写 DeepL API 密钥：请到「设置 → 通用 → 划词即译」填写")?;
+                .ok_or("尚未填写 DeepL API 密钥：请到「设置 → 划词即译」填写")?;
             deepl(&agent, &text, &target, &cfg.translate_api_url, k)
         }
         "libre" => {

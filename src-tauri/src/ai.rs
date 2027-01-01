@@ -345,7 +345,7 @@ fn run_api(
     let model = cfg.ai_model.trim();
     if model.is_empty() {
         return Err(
-            "尚未填写模型名称：请到「设置 → 通用 → AI 动作」填写模型，或选择 API 服务预设"
+            "尚未填写模型名称：请到「设置 → AI 动作」填写模型，或选择 API 服务预设"
                 .into(),
         );
     }
@@ -999,7 +999,7 @@ fn run_cli(
     let raw = cfg.ai_cli_command.trim();
     if raw.is_empty() {
         return Err(
-            "尚未配置本地 CLI 命令：请到「设置 → 通用 → AI 动作」填写，例如 claude -p 或 ollama run qwen3"
+            "尚未配置本地 CLI 命令：请到「设置 → AI 动作」填写，例如 claude -p 或 ollama run qwen3"
                 .into(),
         );
     }
@@ -1355,7 +1355,7 @@ fn run_acp(
     let cmdline = cfg.ai_acp_command.trim();
     if cmdline.is_empty() {
         return Err(
-            "尚未配置 ACP Agent 命令：请到「设置 → 通用 → AI 动作」填写，例如 claude-code-acp 或 gemini --experimental-acp"
+            "尚未配置 ACP Agent 命令：请到「设置 → AI 动作」填写，例如 claude-code-acp 或 gemini --experimental-acp"
                 .into(),
         );
     }

@@ -14,6 +14,11 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
 
 const API_URL: &str = "https://api.github.com/repos/zyhcs/popdock/releases/latest";
+/// GitHub's public REST API is limited to 60 unauthenticated requests per hour
+/// per IP (shared IPs can hit 403 quickly). The Releases Atom feed has no such
+/// limit and is used as a fallback so update checks keep working.
+const ATOM_URL: &str = "https://github.com/zyhcs/popdock/releases.atom";
+const REPO_URL: &str = "https://github.com/zyhcs/popdock";
 const UA: &str = "PopDock-Updater";
 
 /// How long to wait for the first byte before giving up on a stalled network.
@@ -96,49 +101,186 @@ fn agent() -> Result<ureq::Agent, String> {
         .build())
 }
 
-/// Fetch the latest release from GitHub and compare it with this build.
-pub fn fetch_latest() -> Result<UpdateInfo, String> {
-    // The env override is only used for local testing / mirrors.
-    let api = std::env::var("POPDOCK_UPDATE_API").unwrap_or_else(|_| API_URL.to_string());
-    let resp = agent()?
-        .get(&api)
+fn http_get(url: &str, accept: &str) -> Result<ureq::Response, String> {
+    agent()?
+        .get(url)
         .set("User-Agent", UA)
-        .set("Accept", "application/vnd.github+json")
+        .set("Accept", accept)
         .call()
         .map_err(|e| match e {
-            ureq::Error::Status(code, _) => format!("更新服务器返回 HTTP {code}"),
+            ureq::Error::Status(code, resp) => {
+                let body = resp.into_string().unwrap_or_default();
+                let rate_limited = code == 403
+                    && (body.contains("rate limit") || body.contains("API rate limit"));
+                if rate_limited {
+                    "GitHub 接口请求过于频繁（未登录限流）".to_string()
+                } else {
+                    format!("更新服务器返回 HTTP {code}")
+                }
+            }
             ureq::Error::Transport(t) => format!("无法连接更新服务器：{t}"),
-        })?;
+        })
+}
+
+fn make_info(latest: String, notes: String, html_url: String, asset: Option<(String, String, u64)>) -> UpdateInfo {
+    let current = env!("CARGO_PKG_VERSION").to_string();
+    let has_update = version_gt(&latest, &current);
+    UpdateInfo {
+        current_version: current,
+        latest_version: latest,
+        has_update,
+        notes,
+        html_url: if html_url.trim().is_empty() {
+            format!("{REPO_URL}/releases")
+        } else {
+            html_url
+        },
+        asset_name: asset.as_ref().map(|a| a.0.clone()).unwrap_or_default(),
+        asset_url: asset.as_ref().map(|a| a.1.clone()).unwrap_or_default(),
+        asset_size: asset.map(|a| a.2).unwrap_or(0),
+    }
+}
+
+fn fetch_from_api(api: &str) -> Result<UpdateInfo, String> {
+    let resp = http_get(api, "application/vnd.github+json")?;
     let rel: Release = resp
         .into_json()
         .map_err(|e| format!("解析更新信息失败：{e}"))?;
 
     let latest = rel.tag_name.trim().trim_start_matches(['v', 'V']).to_string();
-    let current = env!("CARGO_PKG_VERSION").to_string();
-    let has_update = version_gt(&latest, &current);
-
     let lower = |a: &Asset| a.name.to_lowercase();
     let asset = rel
         .assets
         .iter()
         .find(|a| lower(a).ends_with("-setup.exe") && lower(a).contains("x64"))
         .or_else(|| rel.assets.iter().find(|a| lower(a).ends_with("-setup.exe")))
-        .or_else(|| rel.assets.iter().find(|a| lower(a).ends_with(".exe")));
+        .or_else(|| rel.assets.iter().find(|a| lower(a).ends_with(".exe")))
+        .map(|a| (a.name.clone(), a.browser_download_url.clone(), a.size));
 
-    Ok(UpdateInfo {
-        current_version: current,
-        latest_version: latest,
-        has_update,
-        notes: rel.body,
-        html_url: if rel.html_url.is_empty() {
-            "https://github.com/zyhcs/popdock/releases".to_string()
-        } else {
-            rel.html_url
-        },
-        asset_name: asset.map(|a| a.name.clone()).unwrap_or_default(),
-        asset_url: asset.map(|a| a.browser_download_url.clone()).unwrap_or_default(),
-        asset_size: asset.map(|a| a.size).unwrap_or(0),
+    Ok(make_info(latest, rel.body, rel.html_url, asset))
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct AtomRelease {
+    tag: String,
+    title: String,
+    html_url: String,
+    notes: String,
+}
+
+fn decode_entities(input: &str) -> String {
+    input
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&#x27;", "'")
+        .replace("&nbsp;", " ")
+        .replace("&amp;", "&")
+}
+
+fn strip_tags(html: &str) -> String {
+    let mut out = String::new();
+    let mut in_tag = false;
+    let mut chars = html.chars().peekable();
+    while let Some(c) = chars.next() {
+        if in_tag {
+            if c == '>' {
+                in_tag = false;
+                out.push(' ');
+            }
+            continue;
+        }
+        if c == '<' {
+            in_tag = true;
+            continue;
+        }
+        out.push(c);
+    }
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn tag_value(block: &str, tag: &str) -> Option<String> {
+    let open = format!("<{tag}");
+    let start = block.find(&open)?;
+    let after = &block[start + open.len()..];
+    let gt = after.find('>')?;
+    let rest = &after[gt + 1..];
+    let end = rest.find(&format!("</{tag}>"))?;
+    Some(rest[..end].trim().to_string())
+}
+
+/// Parse the newest `<entry>` from GitHub's Releases Atom feed.
+fn parse_atom_entry(xml: &str) -> Option<AtomRelease> {
+    let start = xml.find("<entry>")?;
+    let entry = &xml[start..];
+    let end = entry.find("</entry>")?;
+    let entry = &entry[..end];
+
+    let marker = "releases/tag/";
+    let pos = entry.find(marker)?;
+    let tag = entry[pos + marker.len()..]
+        .split('"')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    if tag.is_empty() {
+        return None;
+    }
+    let html_url = format!("{REPO_URL}/releases/tag/{tag}");
+    let title = tag_value(entry, "title").unwrap_or_else(|| tag.clone());
+    let notes = tag_value(entry, "content")
+        .map(|c| strip_tags(&decode_entities(&c)))
+        .unwrap_or_default();
+
+    Some(AtomRelease {
+        tag: tag.trim_start_matches(['v', 'V']).to_string(),
+        title,
+        html_url,
+        notes,
     })
+}
+
+fn fetch_from_atom(url: &str) -> Result<UpdateInfo, String> {
+    let xml = http_get(url, "application/atom+xml")?
+        .into_string()
+        .map_err(|e| format!("读取更新信息失败：{e}"))?;
+    let rel = parse_atom_entry(&xml)
+        .ok_or_else(|| "解析更新信息失败：未找到发布条目".to_string())?;
+    let latest = rel.tag.trim().trim_start_matches(['v', 'V']).to_string();
+    let asset_name = format!("PopDock_{latest}_x64-setup.exe");
+    let asset_url = format!("{REPO_URL}/releases/download/v{latest}/{asset_name}");
+    Ok(make_info(
+        latest,
+        if rel.notes.is_empty() { rel.title } else { rel.notes },
+        rel.html_url,
+        Some((asset_name, asset_url, 0)),
+    ))
+}
+
+/// Fetch the latest release from GitHub and compare it with this build.
+/// Falls back to the Releases Atom feed when the REST API is rate-limited (403)
+/// or unreachable, so a shared-IP 60 req/h limit never breaks update checks.
+pub fn fetch_latest() -> Result<UpdateInfo, String> {
+    // Env overrides are only used for local testing / mirrors.
+    let api = std::env::var("POPDOCK_UPDATE_API").unwrap_or_else(|_| API_URL.to_string());
+    let atom = std::env::var("POPDOCK_UPDATE_ATOM").unwrap_or_else(|_| ATOM_URL.to_string());
+    match fetch_from_api(&api) {
+        Ok(info) => Ok(info),
+        Err(api_err) => {
+            log::log(format!("update: REST API failed ({api_err}), trying Atom feed"));
+            match fetch_from_atom(&atom) {
+                Ok(info) => {
+                    log::log("update: Atom fallback succeeded");
+                    Ok(info)
+                }
+                Err(atom_err) => Err(format!(
+                    "更新检查失败：{api_err}；备用更新源也不可用（{atom_err}）。请稍后重试或前往官网下载。"
+                )),
+            }
+        }
+    }
 }
 
 fn update_dir() -> PathBuf {
@@ -319,4 +461,55 @@ pub fn install(app: &AppHandle, path: &str) -> Result<(), String> {
         app2.exit(0);
     });
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SAMPLE_ATOM: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <entry>
+    <id>tag:github.com,2008:Repository/1/v0.14.0</id>
+    <link rel="alternate" type="text/html" href="https://github.com/zyhcs/popdock/releases/tag/v0.14.0"/>
+    <title>v0.14.0 · 设置页分组重排</title>
+    <content type="html">&lt;h1&gt;PopDock v0.14.0&lt;/h1&gt;&lt;p&gt;修复 &amp; 改进&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <link rel="alternate" type="text/html" href="https://github.com/zyhcs/popdock/releases/tag/v0.13.2"/>
+    <title>v0.13.2</title>
+  </entry>
+</feed>"#;
+
+    #[test]
+    fn atom_parses_newest_release() {
+        let rel = parse_atom_entry(SAMPLE_ATOM).unwrap();
+        assert_eq!(rel.tag, "0.14.0");
+        assert_eq!(rel.title, "v0.14.0 · 设置页分组重排");
+        assert_eq!(rel.html_url, "https://github.com/zyhcs/popdock/releases/tag/v0.14.0");
+        assert_eq!(rel.notes, "PopDock v0.14.0 修复 & 改进");
+    }
+
+    #[test]
+    fn atom_missing_entry_is_none() {
+        assert_eq!(parse_atom_entry("<feed></feed>"), None);
+        assert_eq!(parse_atom_entry("<entry><title>v1.0</title></entry>"), None);
+    }
+
+    #[test]
+    fn atom_info_builds_expected_asset_url() {
+        let rel = parse_atom_entry(SAMPLE_ATOM).unwrap();
+        let name = format!("PopDock_{}_x64-setup.exe", rel.tag);
+        let url = format!("{REPO_URL}/releases/download/v{}/{}", rel.tag, name);
+        assert_eq!(name, "PopDock_0.14.0_x64-setup.exe");
+        assert!(url.ends_with("/releases/download/v0.14.0/PopDock_0.14.0_x64-setup.exe"));
+    }
+
+    #[test]
+    fn version_comparison_handles_patch_and_prerelease() {
+        assert!(version_gt("0.14.1", "0.14.0"));
+        assert!(version_gt("0.15.0", "0.14.9"));
+        assert!(!version_gt("0.14.0", "0.14.0"));
+        assert!(!version_gt("0.14.0-beta.1", "0.14.0"));
+    }
 }

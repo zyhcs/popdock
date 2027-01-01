@@ -617,7 +617,7 @@ function paintAiConsent(box: HTMLDivElement, presetId: string) {
   body.classList.add("consent");
   body.textContent = `${aiConsentText(
     config,
-  )}PopDock 不会保存你的文字与回复。确认后会记住此选择，可在「设置 → 通用 → AI 动作」中查看。`;
+  )}PopDock 不会保存你的文字与回复。确认后会记住此选择，可在「设置 → AI 动作」中查看。`;
 
   box.querySelector(".trans-foot")?.remove();
   const foot = document.createElement("div");
@@ -659,6 +659,7 @@ function requestAi(box: HTMLDivElement, presetId: string) {
 
   box.classList.remove("failed");
   box.querySelector<HTMLSpanElement>(".trans-prov")!.textContent = aiProviderLabel(config);
+  box.querySelector(".trans-ai-note")?.remove();
   box.querySelector(".trans-foot")?.remove();
   const body = box.querySelector<HTMLDivElement>(".trans-body")!;
   body.classList.remove("error", "consent", "stream");
@@ -706,6 +707,29 @@ void listen<{ request_id: string; delta: string }>("ai-delta", (e) => {
   reposition();
 });
 
+/** Detect when an AI reply is practically the same text as the selection. */
+function aiLooksUnchanged(source: string, reply: string): boolean {
+  const norm = (s: string) => s.replace(/\s+/g, "").toLowerCase();
+  const a = norm(source);
+  const b = norm(reply);
+  if (!a || !b) return false;
+  if (a === b) return true;
+  if (a.length < 8 || b.length < 8) return false;
+  const grams = (s: string) => {
+    const m = new Map<string, number>();
+    for (let i = 0; i < s.length - 1; i++) {
+      const g = s.slice(i, i + 2);
+      m.set(g, (m.get(g) ?? 0) + 1);
+    }
+    return m;
+  };
+  const x = grams(a);
+  const y = grams(b);
+  let shared = 0;
+  for (const [g, n] of x) shared += Math.min(n, y.get(g) ?? 0);
+  return (2 * shared) / (a.length - 1 + b.length - 1) >= 0.96;
+}
+
 function paintAiResult(box: HTMLDivElement, res: AiResult) {
   box.querySelector<HTMLSpanElement>(".trans-prov")!.textContent = res.provider;
   const body = box.querySelector<HTMLDivElement>(".trans-body")!;
@@ -714,6 +738,14 @@ function paintAiResult(box: HTMLDivElement, res: AiResult) {
   aiText = res.text;
   body.textContent = res.text;
   body.scrollTop = 0;
+
+  box.querySelector(".trans-ai-note")?.remove();
+  if (aiLooksUnchanged(aiSourceText, res.text)) {
+    const note = document.createElement("div");
+    note.className = "trans-ai-note";
+    note.textContent = "原文已较通顺，本次仅微调；可在「设置 → AI 动作」加强提示词或换用更强模型。";
+    body.after(note);
+  }
 
   const text = res.text;
   box.querySelector(".trans-foot")?.remove();

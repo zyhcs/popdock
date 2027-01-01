@@ -576,7 +576,7 @@ function aiGlyph(name: string): string {
 }
 
 /** One action-bar button per configured AI prompt preset (Configured in
- * settings → 通用 → AI 动作; edited prompts take effect immediately). */
+ * settings → AI 动作; edited prompts take effect immediately). */
 export function aiActions(config: Config): ActionDef[] {
   const presets = Array.isArray(config.ai_presets) ? config.ai_presets : [];
   return presets

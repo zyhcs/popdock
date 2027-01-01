@@ -641,6 +641,17 @@ html[data-tip-anim="none"] .act:focus-visible .tip {
   max-width: 360px;
 }
 
+.trans-ai-note {
+  margin-top: 8px;
+  padding: 6px 8px;
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  color: var(--fg-dim);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+
 .trans.ai .trans-ico {
   color: #a78bfa;
 }

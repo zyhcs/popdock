@@ -202,7 +202,7 @@ pub fn default_ai_presets() -> Vec<AiPreset> {
         AiPreset {
             id: "ai_polish".into(),
             name: "润色".into(),
-            prompt: "请润色下面这段文字：保持原意与原有语言，使表达更通顺、自然、得体，修正错别字与标点；只输出润色后的文字，不要解释。\n\n{text}".into(),
+            prompt: "请对下面这段文字做明显的语言润色：在完全保留原意、事实和原有语言的前提下，主动优化措辞、句式节奏与搭配，消除重复、啰嗦和生硬表达，让文字更精炼、流畅、有质感；不要只改标点或个别字词，也不要扩写或改写事实。只输出润色后的文字，不要解释、标题或引号。\n\n{text}".into(),
             builtin: true,
         },
         AiPreset {
@@ -226,7 +226,11 @@ pub fn default_ai_presets() -> Vec<AiPreset> {
     ]
 }
 
-pub const CONFIG_REV: u32 = 8;
+/// Prompt used by v0.13.0–v0.14.0 for the built-in `ai_polish` action.
+/// Kept so rev8 -> rev9 migration can refresh only untouched built-in prompts.
+const LEGACY_POLISH_PROMPT: &str = "请润色下面这段文字：保持原意与原有语言，使表达更通顺、自然、得体，修正错别字与标点；只输出润色后的文字，不要解释。\n\n{text}";
+
+pub const CONFIG_REV: u32 = 9;
 
 impl Default for Config {
     fn default() -> Self {
@@ -310,7 +314,15 @@ pub fn load(app: &AppHandle) -> Config {
             Config::default()
         }
     };
+    let old_rev = cfg.config_rev;
     migrate(&mut cfg);
+    if old_rev != cfg.config_rev {
+        // Persist one-time upgrades (e.g. improved built-in prompts) so they
+        // take effect immediately without waiting for the user to save settings.
+        if let Err(e) = save(app, &cfg) {
+            crate::log::log(format!("config migration save failed: {e}"));
+        }
+    }
     crate::log::log(format!(
         "config: path={:?} rev={} actions={}",
         path,
@@ -408,6 +420,23 @@ fn migrate(cfg: &mut Config) {
         }
         cfg.config_rev = 8;
     }
+    if cfg.config_rev < 9 {
+        // v0.14.1: strengthen the built-in polish prompt so already-decent text
+        // gets actively improved instead of only 2-3 word substitutions.
+        // Only replace the exact legacy prompt; user edits are left intact.
+        if let Some(preset) = cfg
+            .ai_presets
+            .iter_mut()
+            .find(|p| p.id == "ai_polish" && p.builtin && p.prompt == LEGACY_POLISH_PROMPT)
+        {
+            preset.prompt = default_ai_presets()
+                .into_iter()
+                .find(|d| d.id == "ai_polish")
+                .map(|d| d.prompt)
+                .unwrap_or_else(|| preset.prompt.clone());
+        }
+        cfg.config_rev = 9;
+    }
 }
 
 pub fn save(app: &AppHandle, cfg: &Config) -> Result<(), String> {
@@ -492,7 +521,7 @@ mod tests {
         let json = r#"{"config_rev":7,"enabled_actions":["copy","translate"],"ai_provider":"","ai_base_url":"","ai_model":""}"#;
         let mut cfg: Config = serde_json::from_str(json).unwrap();
         migrate(&mut cfg);
-        assert_eq!(cfg.config_rev, 8);
+        assert_eq!(cfg.config_rev, CONFIG_REV);
         assert_eq!(cfg.ai_provider, "api");
         assert_eq!(cfg.ai_base_url, "https://api.openai.com/v1");
         assert_eq!(cfg.ai_model, "gpt-4o-mini");
@@ -540,6 +569,19 @@ mod tests {
         assert_eq!(cfg.ai_acp_command, "claude-code-acp");
         assert!(cfg.ai_consent);
         assert_eq!(cfg.ai_presets.len(), 1);
+        assert_eq!(cfg.ai_presets[0].prompt, "P {text}");
+    }
+
+    #[test]
+    fn rev8_legacy_polish_prompt_is_upgraded_but_custom_kept() {
+        let json = format!(
+            r#"{{"config_rev":8,"ai_presets":[{{"id":"ai_polish","name":"润色","prompt":{},"builtin":true}}]}}"#,
+            serde_json::to_string(LEGACY_POLISH_PROMPT).unwrap()
+        );
+        let mut cfg: Config = serde_json::from_str(&json).unwrap();
+        migrate(&mut cfg);
+        assert_eq!(cfg.config_rev, CONFIG_REV);
+        assert_eq!(cfg.ai_presets[0].prompt, default_ai_presets()[0].prompt);
     }
 
     #[test]
