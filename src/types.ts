@@ -146,6 +146,8 @@ export interface Config {
   ai_consent: boolean;
   /** AI action presets (editable built-ins + custom additions). */
   ai_presets: AiPreset[];
+  /** Fingerprint of the provider config that last passed ai_test in settings. */
+  ai_verified_signature: string;
 }
 
 export const DEFAULT_CONFIG: Config = {
@@ -188,7 +190,7 @@ export const DEFAULT_CONFIG: Config = {
   bar_position: "auto",
   tooltip_position: "above",
   auto_check_update: true,
-  config_rev: 9,
+  config_rev: 10,
   history_enabled: true,
   history_retention_days: 30,
   history_max_entries: 1000,
@@ -223,4 +225,5 @@ export const DEFAULT_CONFIG: Config = {
   ai_acp_command: "",
   ai_consent: false,
   ai_presets: DEFAULT_AI_PRESETS.map((p) => ({ ...p })),
+  ai_verified_signature: "",
 };

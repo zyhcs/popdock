@@ -136,6 +136,11 @@ pub struct Config {
     /// AI action presets: editable built-ins plus user additions.
     #[serde(default = "default_ai_presets")]
     pub ai_presets: Vec<AiPreset>,
+    /// Fingerprint of the provider config that last passed `ai_test`.
+    /// Empty until the user verifies the connection in settings, and cleared
+    /// whenever the active provider / model / command changes.
+    #[serde(default)]
+    pub ai_verified_signature: String,
     /// Config schema revision used for one-time migrations. Field-level
     /// default (0) so configs from older versions trigger `migrate`.
     #[serde(default)]
@@ -230,7 +235,7 @@ pub fn default_ai_presets() -> Vec<AiPreset> {
 /// Kept so rev8 -> rev9 migration can refresh only untouched built-in prompts.
 const LEGACY_POLISH_PROMPT: &str = "请润色下面这段文字：保持原意与原有语言，使表达更通顺、自然、得体，修正错别字与标点；只输出润色后的文字，不要解释。\n\n{text}";
 
-pub const CONFIG_REV: u32 = 9;
+pub const CONFIG_REV: u32 = 10;
 
 impl Default for Config {
     fn default() -> Self {
@@ -289,6 +294,7 @@ impl Default for Config {
             ai_acp_command: String::new(),
             ai_consent: false,
             ai_presets: default_ai_presets(),
+            ai_verified_signature: String::new(),
             config_rev: CONFIG_REV,
         }
     }
@@ -436,6 +442,12 @@ fn migrate(cfg: &mut Config) {
                 .unwrap_or_else(|| preset.prompt.clone());
         }
         cfg.config_rev = 9;
+    }
+    if cfg.config_rev < 10 {
+        // v0.15.0 requires an in-settings connection test before AI actions
+        // can be enabled. `ai_verified_signature` defaults to empty, so
+        // existing installs are asked to verify their model once.
+        cfg.config_rev = 10;
     }
 }
 

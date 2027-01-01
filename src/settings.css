@@ -371,6 +371,10 @@ h2 {
   color: var(--fg-dim);
 }
 
+[hidden] {
+  display: none !important;
+}
+
 .row {
   display: flex;
   align-items: center;
@@ -1943,6 +1947,45 @@ body.reordering * {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.ai-ready {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.45;
+  border-radius: 8px;
+  padding: 7px 10px;
+}
+
+.ai-ready.ok {
+  color: var(--ok, #4ade80);
+  background: color-mix(in srgb, var(--ok, #4ade80) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ok, #4ade80) 28%, transparent);
+}
+
+.ai-ready.warn {
+  color: #fbbf24;
+  background: color-mix(in srgb, #fbbf24 9%, transparent);
+  border: 1px solid color-mix(in srgb, #fbbf24 26%, transparent);
+}
+
+.ai-enabled-list.locked .ai-enabled-row {
+  opacity: 0.62;
+}
+
+.switch.locked {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.a-config.warn {
+  color: #fbbf24;
+  border-color: color-mix(in srgb, #fbbf24 40%, transparent);
+}
+
+#ai-enabled-hint {
+  margin-top: 4px;
+  color: #fbbf24;
 }
 
 /* Inline "配置" link on action rows that belong to a feature page */

@@ -501,19 +501,21 @@
                 <div class="meta">
                   <div class="name">动作栏开关</div>
                   <div class="hint">每个 AI 动作对应动作栏里的一个按钮，默认全部关闭；整体顺序可在「动作栏」页拖拽调整</div>
+                  <div class="hint" id="ai-enabled-hint"></div>
                 </div>
                 <div class="ai-enabled-list" id="ai-enabled-list"></div>
               </div>
               <div class="row stack">
                 <div class="meta">
                   <div class="name">接入方式</div>
-                  <div class="hint">「API」调用 OpenAI 兼容的 Chat Completions 接口（自带密钥）；「本地 CLI」把提示词通过标准输入或参数交给本机命令行工具；「ACP」通过 Agent Client Protocol 调用本机已安装的 ACP Agent</div>
+                  <div class="hint">「API」调用 OpenAI 兼容的 Chat Completions 接口（自带密钥）；「本地 CLI」把提示词通过标准输入或参数交给本机命令行工具；「ACP」通过 Agent Client Protocol 调用本机已安装的 ACP Agent。切换后只显示对应配置项</div>
                 </div>
                 <div class="segmented" id="ai-provider-seg" role="radiogroup" aria-label="AI 接入方式">
                   <button type="button" data-value="api">API</button>
                   <button type="button" data-value="cli">本地 CLI</button>
                   <button type="button" data-value="acp">ACP Agent</button>
                 </div>
+                <div class="ai-ready" id="ai-ready"></div>
               </div>
               <div class="row stack ai-opts" id="ai-service-row">
                 <div class="meta">
@@ -569,8 +571,8 @@
               </div>
               <div class="row">
                 <div class="meta">
-                  <div class="name">连接测试</div>
-                  <div class="hint" id="ai-test-status">用当前的接入方式发送一句测试文字，确认配置可用；测试不会写入历史记录</div>
+                  <div class="name">连接测试与启用校验</div>
+                  <div class="hint" id="ai-test-status">用当前的接入方式发送一句测试文字，确认接口与模型可用；测试通过后自动保存，才能启用上面的 AI 动作。测试不会写入历史记录</div>
                 </div>
                 <div class="update-actions">
                   <button id="ai-test" class="ghost" type="button">测试连接</button>

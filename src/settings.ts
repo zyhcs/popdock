@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import "./settings.css";
 import { allActions, getAction, type ActionDef } from "./actions";
+import { aiConfigSignature, aiSetupReady } from "./aiSetup";
 import {
   DEFAULT_AI_BASE_URL,
   DEFAULT_AI_MODEL,
@@ -65,6 +66,8 @@ const translateKeyStatus = $<HTMLDivElement>("translate-key-status");
 const onboardingBtn = $<HTMLButtonElement>("open-onboarding");
 // AI 动作 card
 const aiProviderSeg = $<HTMLDivElement>("ai-provider-seg");
+const aiReadyEl = $<HTMLDivElement>("ai-ready");
+const aiEnabledHint = $<HTMLDivElement>("ai-enabled-hint");
 const aiServiceRow = $<HTMLDivElement>("ai-service-row");
 const aiModelRow = $<HTMLDivElement>("ai-model-row");
 const aiKeyRow = $<HTMLDivElement>("ai-key-row");
@@ -470,6 +473,53 @@ function aiProviderId(): AiProviderId {
   return (AI_PROVIDERS as readonly string[]).includes(v) ? (v as AiProviderId) : "api";
 }
 
+/** Current AI provider settings assembled from the form (used by test + verification). */
+function currentAiConfig(): Config {
+  return {
+    ...config,
+    ai_provider: aiProviderId(),
+    ai_base_url: aiBaseUrl.value.trim() || DEFAULT_AI_BASE_URL,
+    ai_model: aiModel.value.trim() || DEFAULT_AI_MODEL,
+    ai_cli_command: aiCliCommand.value.trim(),
+    ai_acp_command: aiAcpCommand.value.trim(),
+  };
+}
+
+function aiHasCredentials(): boolean {
+  return hasAiKey || !!aiApiKey.value.trim();
+}
+
+function aiVerifiedNow(): boolean {
+  return aiSetupReady(currentAiConfig(), aiHasCredentials());
+}
+
+/** Update verification badge, action-switch lock state and test hint. */
+function renderAiReady(testing = false) {
+  const ready = aiVerifiedNow();
+  const provider = aiProviderId();
+  const label =
+    provider === "api"
+      ? "API 接口与模型"
+      : provider === "cli"
+        ? "本地 CLI 命令与模型"
+        : "ACP Agent 命令";
+  aiReadyEl.className = `ai-ready ${ready ? "ok" : "warn"}`;
+  aiReadyEl.textContent = ready
+    ? `✓ ${label}已通过连接测试，可以启用 AI 动作；修改配置后需重新测试。`
+    : `⚠ ${label}尚未通过连接测试：请先填写下方配置并点击「测试连接」，通过后才能启用 AI 动作。`;
+  aiEnabledHint.textContent = ready
+    ? ""
+    : "需先完成接入配置并通过「测试连接」，才能开启下面的动作开关。";
+  if (!testing) {
+    aiTestStatus.textContent = ready
+      ? "当前配置已测试可用；如更换接口、模型或命令，请重新测试"
+      : "用当前的接入方式发送一句测试文字，确认接口与模型可用；测试通过后自动保存，才能启用上面的 AI 动作";
+    aiTestStatus.className = ready ? "hint ok" : "hint";
+  }
+  renderAiEnabledList();
+  renderActions();
+}
+
 /** Match a base URL against the built-in service list (trailing slash ignored). */
 function aiServiceId(baseUrl: string): string {
   const b = (baseUrl || "").trim().replace(/\/+$/, "").toLowerCase();
@@ -525,8 +575,8 @@ function renderAi() {
     aiKeyStatus.className = "key-status";
   }
   renderAiModels();
-  renderAiEnabledList();
   renderAiPresets();
+  renderAiReady();
 }
 
 async function refreshAiKey() {
@@ -567,7 +617,9 @@ function renderDetectInto(
   line.className = "ai-detect-line";
   if (tools.length === 0) {
     line.textContent =
-      "未检测到可用的 AI 工具。安装 OpenCode、Gemini CLI、Ollama 等工具并确保命令在 PATH 中，重启 PopDock 后即可自动识别";
+      mode === "acp"
+        ? "未检测到可用的 ACP Agent。若你已通过本机 CLI（如 Antigravity / Ollama / Claude Code）使用模型，请切换到「本地 CLI」接入方式"
+        : "未检测到可用的 AI 工具。安装 OpenCode、Gemini CLI、Ollama 等工具并确保命令在 PATH 中，重启 PopDock 后即可自动识别";
     container.appendChild(line);
     return;
   }
@@ -613,6 +665,7 @@ function renderAiDetect() {
       config.ai_cli_command = cmd;
       markDirty();
       renderAiModels();
+      renderAiReady();
     },
     () => aiCliCommand.value,
   );
@@ -623,6 +676,7 @@ function renderAiDetect() {
       aiAcpCommand.value = cmd;
       config.ai_acp_command = cmd;
       markDirty();
+      renderAiReady();
     },
     () => aiAcpCommand.value,
   );
@@ -727,6 +781,7 @@ function renderAiModels() {
       config.ai_cli_command = aiCliCommand.value.trim();
       markDirty();
       renderAiModels();
+      renderAiReady();
     });
     chips.appendChild(chip);
   }
@@ -1022,7 +1077,17 @@ function configTabFor(id: string): TabId | null {
 }
 
 /** Toggle an action from either the 动作栏 page or its own feature page. */
+function defIsAiAction(id: string): boolean {
+  return getAction(id, config)?.group === "ai";
+}
+
 function setActionEnabled(id: string, on: boolean) {
+  if (on && defIsAiAction(id) && !aiVerifiedNow()) {
+    switchTab("ai");
+    setStatus("请先在「AI 动作」里完成模型配置并通过「测试连接」", "dirty");
+    renderAiReady();
+    return;
+  }
   if (on) {
     if (!config.enabled_actions.includes(id)) config.enabled_actions.push(id);
   } else {
@@ -1046,7 +1111,9 @@ function renderLinkedActionSwitches() {
 function renderAiEnabledList() {
   const el = $<HTMLDivElement>("ai-enabled-list");
   const enabled = enabledSet();
+  const verified = aiVerifiedNow();
   el.innerHTML = "";
+  el.classList.toggle("locked", !verified);
   const presets = config.ai_presets || [];
   if (!presets.length) {
     el.textContent = "暂无 AI 动作，可在下方「提示词模板」新增";
@@ -1072,8 +1139,11 @@ function renderAiEnabledList() {
     const input = document.createElement("input");
     input.type = "checkbox";
     input.checked = enabled.has(p.id);
+    input.disabled = !verified;
+    input.title = verified ? "" : "请先在下方完成接入配置并通过「测试连接」";
     input.addEventListener("change", () => setActionEnabled(p.id, input.checked));
     const track = document.createElement("span");
+    track.classList.toggle("locked", !verified);
     track.className = "track";
     sw.append(input, track);
     row.append(glyph, meta, sw);
@@ -1084,6 +1154,7 @@ function renderAiEnabledList() {
 function renderActions() {
   actionsEl.innerHTML = "";
   const enabled = enabledSet();
+  const aiVerified = aiVerifiedNow();
 
   order.forEach((id, index) => {
     const def = getAction(id, config);
@@ -1167,7 +1238,8 @@ function renderActions() {
     }
     const hint = document.createElement("div");
     hint.className = "a-hint";
-    hint.textContent = def.hint;
+    hint.textContent =
+      def.group === "ai" && !aiVerified ? `${def.hint}（需先在「AI 动作」测试连接）` : def.hint;
     meta.append(name, hint);
     row.appendChild(meta);
 
@@ -1200,11 +1272,12 @@ function renderActions() {
 
     const cfgTab = configTabFor(id);
     if (cfgTab) {
+      const blocked = def.group === "ai" && !aiVerified;
       const link = document.createElement("button");
       link.type = "button";
-      link.className = "a-config";
-      link.textContent = "配置";
-      link.title = `前往「${TAB_LABELS[cfgTab]}」调整相关配置`;
+      link.className = "a-config" + (blocked ? " warn" : "");
+      link.textContent = blocked ? "去测试" : "配置";
+      link.title = `前往「${TAB_LABELS[cfgTab]}」${blocked ? "完成连接测试" : "调整相关配置"}`;
       link.addEventListener("click", () => switchTab(cfgTab));
       row.appendChild(link);
     }
@@ -1214,9 +1287,10 @@ function renderActions() {
     const input = document.createElement("input");
     input.type = "checkbox";
     input.checked = on;
+    input.disabled = def.group === "ai" && !aiVerified;
     input.addEventListener("change", () => setActionEnabled(id, input.checked));
     const track = document.createElement("span");
-    track.className = "track";
+    track.className = "track" + (input.disabled ? " locked" : "");
     sw.append(input, track);
     row.appendChild(sw);
 
@@ -1454,26 +1528,31 @@ aiBaseUrl.addEventListener("input", () => {
   const svc = AI_SERVICES.find((s) => s.id === aiServiceId(config.ai_base_url));
   syncAiServiceUi(svc);
   markDirty();
+  renderAiReady();
 });
 
 aiModel.addEventListener("input", () => {
   config.ai_model = aiModel.value.trim();
   markDirty();
+  renderAiReady();
 });
 
 aiApiKey.addEventListener("input", () => {
   markDirty();
+  renderAiReady();
 });
 
 aiCliCommand.addEventListener("input", () => {
   config.ai_cli_command = aiCliCommand.value.trim();
   markDirty();
   renderAiModels();
+  renderAiReady();
 });
 
 aiAcpCommand.addEventListener("input", () => {
   config.ai_acp_command = aiAcpCommand.value.trim();
   markDirty();
+  renderAiReady();
 });
 
 aiAddPresetBtn.addEventListener("click", () => {
@@ -1500,26 +1579,33 @@ aiTestBtn.addEventListener("click", async () => {
   aiTestBtn.disabled = true;
   aiTestStatus.textContent = "正在测试连接…（本地 CLI / ACP 可能较慢）";
   aiTestStatus.className = "hint";
+  const testCfg = currentAiConfig();
+  const typedKey = aiApiKey.value.trim();
   try {
-    const testCfg: Config = {
-      ...config,
-      ai_presets: Array.isArray(config.ai_presets) ? config.ai_presets : [],
-      ai_provider: aiProviderId(),
-      ai_base_url: aiBaseUrl.value.trim() || DEFAULT_AI_BASE_URL,
-      ai_model: aiModel.value.trim() || DEFAULT_AI_MODEL,
-      ai_cli_command: aiCliCommand.value.trim(),
-      ai_acp_command: aiAcpCommand.value.trim(),
-    };
-    const typedKey = aiApiKey.value.trim();
     const reply = await invoke<string>("ai_test", {
       config: testCfg,
       key: typedKey || null,
     });
-    aiTestStatus.textContent = `连接成功：${reply}`;
+    const verified: Config = {
+      ...testCfg,
+      ai_verified_signature: aiConfigSignature(testCfg, hasAiKey || !!typedKey),
+    };
+    config = verified;
+    if (typedKey) {
+      hasAiKey = await invoke<boolean>("set_ai_key", { key: typedKey });
+      aiApiKey.value = "";
+    }
+    await invoke("save_config", { config: verified });
+    setStatus("连接测试通过，已保存", "saved");
+    aiTestStatus.textContent = `✓ 连接成功：${reply}。已保存校验结果，现在可以启用 AI 动作。`;
     aiTestStatus.className = "hint ok";
+    renderAi();
   } catch (err) {
+    config = { ...config, ai_verified_signature: "" };
+    await invoke("save_config", { config }).catch(() => {});
     aiTestStatus.textContent = `连接失败：${String(err)}`;
     aiTestStatus.className = "hint err";
+    renderAiReady(true);
   } finally {
     aiTestBtn.disabled = false;
   }
@@ -1578,6 +1664,9 @@ saveBtn.addEventListener("click", async () => {
     if (newAiKey) {
       hasAiKey = await invoke<boolean>("set_ai_key", { key: newAiKey });
       aiApiKey.value = "";
+    }
+    if (newAiKey || !aiSetupReady(config, hasAiKey)) {
+      config.ai_verified_signature = "";
     }
     config.search_template = config.search_template.trim() || DEFAULT_SEARCH_TEMPLATE;
     config.translate_template = config.translate_template.trim() || DEFAULT_TRANSLATE_TEMPLATE;

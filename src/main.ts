@@ -8,6 +8,7 @@ import {
   recordHistory,
   type ActionDef,
 } from "./actions";
+import { aiSetupReady } from "./aiSetup";
 import { DEFAULT_CONFIG, type Config } from "./types";
 
 const wrap = document.getElementById("wrap") as HTMLDivElement;
@@ -30,6 +31,7 @@ window.addEventListener("unhandledrejection", (e) =>
 dlog("bar page loaded");
 
 let config: Config = DEFAULT_CONFIG;
+let aiHasKey = false;
 let currentText = "";
 let hideTimer: number | undefined;
 
@@ -118,6 +120,7 @@ function applyAppearance() {
 async function refreshConfig(attempt = 0) {
   try {
     config = await invoke<Config>("get_config");
+    aiHasKey = await invoke<boolean>("has_ai_key").catch(() => false);
     dlog(`config loaded: rev=${config.config_rev} actions=${config.enabled_actions.length}`);
   } catch (err) {
     // On a cold start the bar page can load before Rust finishes setup and
@@ -603,6 +606,16 @@ function startAi(presetId: string) {
   aiBox = box;
   aiButton()?.classList.add("active");
   reposition();
+
+  if (!aiSetupReady(config, aiHasKey)) {
+    paintAiError(
+      box,
+      "AI 尚未在设置中测试通过：请打开「设置 → AI 动作」，配置接口 / 模型并点击「测试连接」，通过后再启用 AI 动作。",
+    );
+    aiButton()?.classList.remove("busy");
+    reposition();
+    return;
+  }
 
   if (!config.ai_consent) {
     paintAiConsent(box, presetId);
