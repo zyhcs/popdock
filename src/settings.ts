@@ -10,6 +10,7 @@ import {
   type AiPreset,
   type BarPosition,
   type Config,
+  type DetectedTool,
   type ThemeMode,
   type TooltipPosition,
 } from "./types";
@@ -77,6 +78,8 @@ const clearAiKeyBtn = $<HTMLButtonElement>("clear-ai-key");
 const aiKeyStatus = $<HTMLDivElement>("ai-key-status");
 const aiCliCommand = $<HTMLInputElement>("ai-cli-command");
 const aiAcpCommand = $<HTMLInputElement>("ai-acp-command");
+const aiDetectCli = $<HTMLDivElement>("ai-detect-cli");
+const aiDetectAcp = $<HTMLDivElement>("ai-detect-acp");
 const aiTestBtn = $<HTMLButtonElement>("ai-test");
 const aiTestStatus = $<HTMLDivElement>("ai-test-status");
 const aiPresetsEl = $<HTMLDivElement>("ai-presets");
@@ -501,6 +504,95 @@ async function refreshAiKey() {
     hasAiKey = false;
   }
   renderAi();
+}
+
+// ---------------------------------------------------------------------------
+// Installed AI tool detection ("本机检测" chips)
+// ---------------------------------------------------------------------------
+
+/** Cached result of the PATH scan; null until the first detection finishes. */
+let detectedTools: DetectedTool[] | null = null;
+
+async function ensureAiDetected() {
+  try {
+    detectedTools = await invoke<DetectedTool[]>("ai_detect_tools");
+  } catch {
+    detectedTools = [];
+  }
+  renderAiDetect();
+}
+
+function renderDetectInto(
+  container: HTMLDivElement,
+  mode: "cli" | "acp",
+  apply: (cmd: string) => void,
+  current: () => string,
+) {
+  container.textContent = "";
+  const pick = (t: DetectedTool) => (mode === "cli" ? t.cli : t.acp) || "";
+  const tools = (detectedTools || []).filter((t) => pick(t));
+  const line = document.createElement("div");
+  line.className = "ai-detect-line";
+  if (tools.length === 0) {
+    line.textContent =
+      "未检测到可用的 AI 工具。安装 OpenCode、Gemini CLI、Ollama 等工具并确保命令在 PATH 中，重启 PopDock 后即可自动识别";
+    container.appendChild(line);
+    return;
+  }
+  line.textContent = `自动检测到本机的 ${tools.length} 个 AI 工具，点选填入：`;
+  container.appendChild(line);
+  const chips = document.createElement("div");
+  chips.className = "ai-chips";
+  for (const tool of tools) {
+    const cmd = pick(tool);
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "ai-chip";
+    chip.textContent = tool.name;
+    chip.classList.toggle("on", cmd === current().trim());
+    chip.title = `${tool.note}\n位置：${tool.path}\n命令：${cmd}`;
+    chip.addEventListener("click", () => {
+      apply(cmd);
+      chips
+        .querySelectorAll(".ai-chip")
+        .forEach((el) => el.classList.toggle("on", el === chip));
+    });
+    chips.appendChild(chip);
+  }
+  const rerun = document.createElement("button");
+  rerun.type = "button";
+  rerun.className = "ai-chip rerun";
+  rerun.textContent = "↻ 重新检测";
+  rerun.title = "重新扫描 PATH（刚装好新工具时使用）";
+  rerun.addEventListener("click", () => {
+    detectedTools = null;
+    void ensureAiDetected();
+  });
+  chips.appendChild(rerun);
+  container.appendChild(chips);
+}
+
+function renderAiDetect() {
+  renderDetectInto(
+    aiDetectCli,
+    "cli",
+    (cmd) => {
+      aiCliCommand.value = cmd;
+      config.ai_cli_command = cmd;
+      markDirty();
+    },
+    () => aiCliCommand.value,
+  );
+  renderDetectInto(
+    aiDetectAcp,
+    "acp",
+    (cmd) => {
+      aiAcpCommand.value = cmd;
+      config.ai_acp_command = cmd;
+      markDirty();
+    },
+    () => aiAcpCommand.value,
+  );
 }
 
 /** Grow a prompt textarea to fit its content (capped, resizable by hand). */
@@ -2195,6 +2287,7 @@ async function init() {
   setStatus("");
   void refreshTranslateKey();
   void refreshAiKey();
+  void ensureAiDetected();
   void refreshHistoryInfo();
   void invoke("debug_log", { msg: "settings page loaded" }).catch(() => {});
   void initUpdate();

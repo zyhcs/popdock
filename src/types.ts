@@ -13,6 +13,19 @@ export interface AiPreset {
   builtin?: boolean;
 }
 
+/** A locally installed AI tool found by the settings-page auto-detection. */
+export interface DetectedTool {
+  id: string;
+  name: string;
+  note: string;
+  /** Where the executable was found (absolute path when on PATH). */
+  path: string;
+  /** Recommended command for the "cli" provider, when applicable. */
+  cli: string | null;
+  /** Recommended command for the "acp" provider, when applicable. */
+  acp: string | null;
+}
+
 /** Built-in AI presets; keep in sync with `default_ai_presets()` in config.rs. */
 export const DEFAULT_AI_PRESETS: AiPreset[] = [
   {

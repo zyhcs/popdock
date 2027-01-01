@@ -559,6 +559,222 @@ fn drain_to_string(mut r: impl Read + Send + 'static, buf: Arc<Mutex<String>>) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Installed-tool detection for the settings page
+// ---------------------------------------------------------------------------
+
+/// Like `resolve_exe`, but returns `None` instead of falling back to the raw
+/// name when the executable cannot be found on PATH (or an explicitly written
+/// path does not exist).
+pub fn locate_exe(exe: &str) -> Option<String> {
+    let has_path = exe.contains('\\') || exe.contains('/');
+    if has_path || std::path::Path::new(exe).extension().is_some() {
+        return if std::path::Path::new(exe).is_file() {
+            Some(exe.to_string())
+        } else {
+            None
+        };
+    }
+    let Ok(paths) = std::env::var("PATH") else {
+        return None;
+    };
+    let pathext = std::env::var("PATHEXT")
+        .unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".into());
+    for dir in std::env::split_paths(&paths) {
+        for ext in pathext.split(';').filter(|e| !e.trim().is_empty()) {
+            let cand = dir.join(format!("{exe}{}", ext.trim().to_ascii_lowercase()));
+            if cand.is_file() {
+                return Some(cand.to_string_lossy().into_owned());
+            }
+        }
+    }
+    None
+}
+
+/// A locally installed AI tool PopDock knows how to drive, shown as a chip in
+/// the settings page so the user can fill the command with one click.
+#[derive(Clone, serde::Serialize, Debug)]
+pub struct DetectedTool {
+    pub id: String,
+    pub name: String,
+    pub note: String,
+    /// Where the executable was found (absolute path when on PATH).
+    pub path: String,
+    /// Recommended command for the "cli" provider, when applicable.
+    pub cli: Option<String>,
+    /// Recommended command for the "acp" provider, when applicable.
+    pub acp: Option<String>,
+}
+
+/// Known tools: (exe, display name, note, recommended CLI command, recommended
+/// ACP command). `{prompt}` in a command is replaced by the selection as a
+/// single argument; without it the prompt is piped through stdin.
+const KNOWN_TOOLS: &[(&str, &str, &str, Option<&str>, Option<&str>)] = &[
+    (
+        "agy",
+        "Antigravity（Gemini）",
+        "Antigravity 自带的 Gemini CLI，-p 直接提问（print 模式）；如需 ACP 可手动填 agy acp 试试，需 Antigravity 服务可用",
+        Some("agy -p {prompt}"),
+        None,
+    ),
+    (
+        "opencode",
+        "OpenCode",
+        "开源编码 Agent，支持 run 子命令与原生 ACP",
+        Some("opencode run {prompt}"),
+        Some("opencode acp"),
+    ),
+    (
+        "claude",
+        "Claude Code",
+        "Anthropic 的 Claude CLI（ACP 需另装适配器，见下方单独条目）",
+        Some("claude -p {prompt}"),
+        None,
+    ),
+    (
+        "claude-code-acp",
+        "Claude Code · ACP 适配器",
+        "Claude Code 的 ACP 适配器（npm install -g @zed-industries/claude-code-acp）",
+        None,
+        Some("claude-code-acp"),
+    ),
+    (
+        "gemini",
+        "Gemini CLI",
+        "Google 官方 Gemini CLI（npm install -g @google/gemini-cli）",
+        Some("gemini -p {prompt}"),
+        Some("gemini --experimental-acp"),
+    ),
+    (
+        "codex",
+        "Codex CLI",
+        "OpenAI 的 Codex CLI",
+        Some("codex exec {prompt}"),
+        None,
+    ),
+    (
+        "qwen",
+        "Qwen Code",
+        "通义千问 Qwen Code CLI",
+        Some("qwen -p {prompt}"),
+        Some("qwen --experimental-acp"),
+    ),
+    (
+        "iflow",
+        "iFlow CLI",
+        "心流 iFlow CLI",
+        Some("iflow -p {prompt}"),
+        None,
+    ),
+    (
+        "crush",
+        "Crush",
+        "Charm 的 Crush CLI",
+        Some("crush run {prompt}"),
+        None,
+    ),
+    (
+        "goose",
+        "Goose",
+        "Block 的 Goose CLI",
+        Some("goose run --text {prompt}"),
+        None,
+    ),
+    (
+        "cursor-agent",
+        "Cursor Agent",
+        "Cursor 的 Agent CLI",
+        Some("cursor-agent -p {prompt}"),
+        None,
+    ),
+    (
+        "llm",
+        "llm",
+        "simonw 的 llm 命令行工具",
+        Some("llm {prompt}"),
+        None,
+    ),
+    (
+        "aichat",
+        "AIChat",
+        "aichat 命令行工具",
+        Some("aichat {prompt}"),
+        None,
+    ),
+    // Ollama's command depends on which models are installed, so its `cli`
+    // entry is filled in dynamically by `detect_installed_tools`.
+    (
+        "ollama",
+        "Ollama",
+        "本地模型运行时，检测到的模型会自动填入命令",
+        Some(""),
+        None,
+    ),
+];
+
+/// Parse `ollama list` and return installed model names (first column).
+fn ollama_models() -> Vec<String> {
+    let mut cmd = build_command("ollama", &["list".to_string()]);
+    let Ok(out) = cmd.output() else {
+        return Vec::new();
+    };
+    if !out.status.success() {
+        return Vec::new();
+    }
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .skip(1) // header row: NAME ID SIZE MODIFIED
+        .filter_map(|line| {
+            let name = line.split_whitespace().next()?.to_string();
+            (!name.is_empty()).then_some(name)
+        })
+        .collect()
+}
+
+/// Detect known AI tools by scanning PATH + PATHEXT. Only tools that PopDock
+/// can actually drive (at least one usable command) are returned.
+pub fn detect_installed_tools() -> Vec<DetectedTool> {
+    let mut found = Vec::new();
+    for (exe, name, note, cli, acp) in KNOWN_TOOLS {
+        let Some(path) = locate_exe(exe) else {
+            continue;
+        };
+        let mut tool = DetectedTool {
+            id: (*exe).to_string(),
+            name: (*name).to_string(),
+            note: (*note).to_string(),
+            path,
+            cli: cli.filter(|c| !c.is_empty()).map(|c| c.to_string()),
+            acp: acp.map(|c| c.to_string()),
+        };
+        if *exe == "ollama" {
+            let models = ollama_models();
+            if models.is_empty() {
+                tool.cli = None;
+                tool.note =
+                    "本地模型运行时。还没有已下载的模型，先在终端运行 ollama pull <模型名> 再回来检测"
+                        .to_string();
+            } else {
+                let first = &models[0];
+                tool.cli = Some(format!("ollama run {first} {{prompt}}"));
+                let shown: Vec<String> = models.iter().take(4).cloned().collect();
+                let more = if models.len() > 4 { " 等" } else { "" };
+                tool.note = format!(
+                    "本地模型运行时，检测到 {} 个模型：{}{}；命令默认用第一个模型，可改",
+                    models.len(),
+                    shown.join("、"),
+                    more
+                );
+            }
+        }
+        if tool.cli.is_none() && tool.acp.is_none() {
+            continue;
+        }
+        found.push(tool);
+    }
+    found
+}
+
 /// Incremental UTF-8 decoder so multi-byte characters split across chunk
 /// boundaries are never torn apart in the streamed text.
 #[derive(Default)]
@@ -1358,5 +1574,34 @@ mod tests {
         })
         .unwrap_err();
         assert!(e.contains("最多处理"), "{e}");
+    }
+
+    #[test]
+    fn locate_exe_finds_path_tools_and_rejects_unknown() {
+        // cmd.exe always exists on Windows and is on PATH.
+        assert!(locate_exe("cmd").is_some());
+        assert!(locate_exe("definitely-not-a-real-tool-xyz").is_none());
+        assert!(locate_exe(r"C:\definitely\missing\tool.exe").is_none());
+    }
+
+    #[test]
+    fn known_tools_table_is_well_formed() {
+        for (exe, name, note, cli, acp) in KNOWN_TOOLS {
+            assert!(!exe.is_empty() && !exe.contains(' '), "{exe}");
+            assert!(!name.is_empty() && !note.is_empty(), "{exe}");
+            if *exe != "ollama" {
+                // Every non-ollama entry must offer at least one usable mode,
+                // otherwise detection would produce a dead chip.
+                assert!(cli.is_some() || acp.is_some(), "{exe}");
+            }
+            // Ollama's table entry has an empty command (filled in dynamically).
+            for c in [cli, acp].into_iter().flatten().filter(|c| !c.is_empty()) {
+                assert!(c.starts_with(exe), "{exe}: {c}");
+            }
+        }
+        // Ollama's command is filled in dynamically; the table entry is empty.
+        let (exe, _, _, cli, _) = KNOWN_TOOLS.iter().find(|t| t.0 == "ollama").unwrap();
+        assert_eq!(cli.unwrap(), "", "ollama cli command must be dynamic");
+        let _ = exe;
     }
 }

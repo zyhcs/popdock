@@ -866,6 +866,23 @@ async fn ai_test(
     res
 }
 
+/// Settings page "本机检测": scan PATH for known AI CLI / ACP tools so the
+/// user can fill the command with one click instead of typing it.
+#[tauri::command]
+fn ai_detect_tools() -> Vec<ai::DetectedTool> {
+    let tools = ai::detect_installed_tools();
+    log::log(format!(
+        "ai_detect_tools: {} found ({})",
+        tools.len(),
+        tools
+            .iter()
+            .map(|t| t.id.as_str())
+            .collect::<Vec<_>>()
+            .join(", ")
+    ));
+    tools
+}
+
 /// Expand `%VAR%` segments against the process environment.
 pub(crate) fn expand_env_vars(input: &str) -> String {
     let mut out = String::new();
@@ -2019,6 +2036,7 @@ pub fn run() {
             ai_run,
             ai_cancel,
             ai_test,
+            ai_detect_tools,
             set_ai_key,
             has_ai_key,
             speak,
