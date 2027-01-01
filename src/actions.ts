@@ -30,9 +30,14 @@ export type ActionOutcome =
   | {
       /** The bar renders the in-place translation bubble for the selection. */
       kind: "translate";
+    }
+  | {
+      /** The bar runs an AI presets and renders the streaming result bubble. */
+      kind: "ai";
+      presetId: string;
     };
 
-export type ActionGroup = "clipboard" | "web" | "tools" | "smart";
+export type ActionGroup = "clipboard" | "web" | "tools" | "smart" | "ai";
 
 export interface ActionDef {
   id: string;
@@ -564,6 +569,39 @@ export const ACTIONS: ActionDef[] = [
 
 const ACTION_MAP = new Map(ACTIONS.map((a) => [a.id, a]));
 
-export function getAction(id: string): ActionDef | undefined {
-  return ACTION_MAP.get(id);
+function aiGlyph(name: string): string {
+  const t = (name || "AI").trim();
+  const first = Array.from(t)[0];
+  return first ? first : "AI";
+}
+
+/** One action-bar button per configured AI prompt preset (Configured in
+ * settings → 通用 → AI 动作; edited prompts take effect immediately). */
+export function aiActions(config: Config): ActionDef[] {
+  const presets = Array.isArray(config.ai_presets) ? config.ai_presets : [];
+  return presets
+    .filter((p) => p && typeof p.id === "string" && p.id)
+    .map((p) => {
+      const name = (p.name || "AI").trim() || "AI";
+      return {
+        id: p.id,
+        label: name,
+        hint: `用 AI 处理选中的文字：${name}（提示词可在设置里修改）`,
+        group: "ai" as const,
+        icon: { text: aiGlyph(name) },
+        run: async (): Promise<ActionOutcome> => ({ kind: "ai", presetId: p.id }),
+      };
+    });
+}
+
+/** All actions in canonical order: fixed built-ins first, then AI presets. */
+export function allActions(config: Config): ActionDef[] {
+  return [...ACTIONS, ...aiActions(config)];
+}
+
+export function getAction(id: string, config?: Config): ActionDef | undefined {
+  const fixed = ACTION_MAP.get(id);
+  if (fixed) return fixed;
+  if (!config) return undefined;
+  return aiActions(config).find((a) => a.id === id);
 }

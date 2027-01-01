@@ -1,3 +1,4 @@
+mod ai;
 mod autostart;
 mod config;
 mod history;
@@ -240,7 +241,7 @@ fn position_bar(
 
 #[tauri::command]
 fn hide_bar(state: State<'_, AppState>) {
-    state.shared.hide();
+    state.shared.hide(); // also cancels any AI generation still streaming
 }
 
 #[tauri::command]
@@ -704,8 +705,169 @@ async fn translate_selection(
     res
 }
 
+// ---------------------------------------------------------------------------
+// AI actions (OpenAI-compatible API / local CLI / ACP agent)
+// ---------------------------------------------------------------------------
+
+/// Windows Credential Manager entry for the AI API key.
+const AI_KEY_CRED: &str = "PopDock:ai_api_key";
+/// The AI request currently in flight (request id + cancel flag).
+static AI_ACTIVE: Mutex<Option<(String, Arc<AtomicBool>)>> = Mutex::new(None);
+
+/// Store (or clear, with an empty string) the AI API key in Windows
+/// Credential Manager. Returns whether a key is stored afterwards.
+#[tauri::command]
+fn set_ai_key(key: String) -> Result<bool, String> {
+    let k = key.trim();
+    if k.is_empty() {
+        secret::delete(AI_KEY_CRED)?;
+        log::log("ai: api key cleared");
+        return Ok(false);
+    }
+    secret::set(AI_KEY_CRED, k)?;
+    log::log("ai: api key saved to credential manager");
+    Ok(true)
+}
+
+#[tauri::command]
+fn has_ai_key() -> bool {
+    secret::get(AI_KEY_CRED).is_some()
+}
+
+/// Run an AI action for the selection. Streams deltas to the bar window via
+/// the `ai-delta` event; the selected text is only sent to the configured
+/// provider for this single request.
+#[tauri::command]
+async fn ai_run(
+    app: AppHandle,
+    request_id: String,
+    preset_id: String,
+    text: String,
+) -> Result<ai::AiResult, String> {
+    let cfg = {
+        let st = app.state::<AppState>();
+        let c = st.config.lock().unwrap().clone();
+        c
+    };
+    let preset = cfg
+        .ai_presets
+        .iter()
+        .find(|p| p.id == preset_id)
+        .cloned()
+        .ok_or_else(|| "未找到对应的 AI 动作，可能已在设置中删除".to_string())?;
+    let key = secret::get(AI_KEY_CRED);
+    let cancel = Arc::new(AtomicBool::new(false));
+    *AI_ACTIVE.lock().unwrap() = Some((request_id.clone(), cancel.clone()));
+    log::log(format!(
+        "ai_run: req={request_id} preset={} ({}) provider={} text={} chars",
+        preset.id,
+        preset.name,
+        cfg.ai_provider,
+        text.chars().count()
+    ));
+    let bar_app = app.clone();
+    let delta_req = request_id.clone();
+    let cancel_thread = cancel.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        let mut emit = |d: &str| {
+            let _ = bar_app.emit_to(
+                "bar",
+                "ai-delta",
+                ai::AiDelta {
+                    request_id: delta_req.clone(),
+                    delta: d.to_string(),
+                },
+            );
+        };
+        ai::run(ai::RunCtx {
+            cfg: &cfg,
+            preset: &preset,
+            text: &text,
+            key: key.as_deref(),
+            cancel: &cancel_thread,
+            on_delta: &mut emit,
+        })
+    })
+    .await
+    .map_err(|e| format!("AI 线程异常：{e}"))?;
+    {
+        let mut g = AI_ACTIVE.lock().unwrap();
+        if g.as_ref().map(|(id, _)| id == &request_id).unwrap_or(false) {
+            *g = None;
+        }
+    }
+    match &res {
+        Ok(r) => log::log(format!(
+            "ai ok: provider={} preset={} ({} chars, {} ms)",
+            r.provider_id,
+            r.preset_id,
+            r.text.chars().count(),
+            r.elapsed_ms
+        )),
+        Err(e) => log::log(format!("ai failed: {e}")),
+    }
+    res
+}
+
+/// Signal the running AI request (when its id matches, or any request when
+/// `request_id` is None) to stop. Returns whether a request was flagged.
+pub(crate) fn cancel_active_ai(request_id: Option<&str>) -> bool {
+    let g = AI_ACTIVE.lock().unwrap();
+    if let Some((id, flag)) = g.as_ref() {
+        if request_id.map(|r| r == id).unwrap_or(true) {
+            flag.store(true, Ordering::SeqCst);
+            log::log(format!("ai_cancel requested for {id}"));
+            return true;
+        }
+    }
+    false
+}
+
+#[tauri::command]
+fn ai_cancel(request_id: Option<String>) {
+    cancel_active_ai(request_id.as_deref());
+}
+
+/// Settings "测试连接": sends a tiny prompt with the given (possibly unsaved)
+/// configuration and API key, falling back to the saved ones when omitted.
+#[tauri::command]
+async fn ai_test(
+    app: AppHandle,
+    config: Option<Config>,
+    key: Option<String>,
+) -> Result<String, String> {
+    let cfg = match config {
+        Some(c) => c,
+        None => {
+            let st = app.state::<AppState>();
+            let c = st.config.lock().unwrap().clone();
+            c
+        }
+    };
+    let typed = key
+        .as_deref()
+        .map(str::trim)
+        .filter(|k| !k.is_empty())
+        .map(str::to_string);
+    let effective_key = typed.or_else(|| secret::get(AI_KEY_CRED));
+    log::log(format!(
+        "ai_test: provider={} model={} key={}",
+        cfg.ai_provider,
+        cfg.ai_model,
+        if effective_key.is_some() { "yes" } else { "no" }
+    ));
+    let res = tauri::async_runtime::spawn_blocking(move || ai::test(&cfg, effective_key.as_deref()))
+        .await
+        .map_err(|e| format!("AI 线程异常：{e}"))?;
+    match &res {
+        Ok(t) => log::log(format!("ai_test ok: {t}")),
+        Err(e) => log::log(format!("ai_test failed: {e}")),
+    }
+    res
+}
+
 /// Expand `%VAR%` segments against the process environment.
-fn expand_env_vars(input: &str) -> String {
+pub(crate) fn expand_env_vars(input: &str) -> String {
     let mut out = String::new();
     let mut rest = input;
     while let Some(start) = rest.find('%') {
@@ -1854,6 +2016,11 @@ pub fn run() {
             translate_selection,
             set_translate_key,
             has_translate_key,
+            ai_run,
+            ai_cancel,
+            ai_test,
+            set_ai_key,
+            has_ai_key,
             speak,
             show_settings,
             show_history,

@@ -38,6 +38,9 @@ impl Shared {
     }
 
     pub fn hide(&self) {
+        // Hiding the bar for any reason (Esc, outside click, focus loss,
+        // new selection) also stops an AI generation still streaming into it.
+        crate::cancel_active_ai(None);
         KB_NAV.store(false, Ordering::SeqCst);
         if self.visible.swap(false, Ordering::SeqCst) {
             win::hide_window(self.hwnd);

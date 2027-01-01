@@ -2,6 +2,17 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use tauri::{AppHandle, Manager};
 
+/// One AI action preset. `prompt` is the user-editable instruction template;
+/// `{text}` is replaced by the selected text (appended when absent).
+#[derive(Clone, Serialize, Deserialize, Debug, PartialEq)]
+pub struct AiPreset {
+    pub id: String,
+    pub name: String,
+    pub prompt: String,
+    #[serde(default)]
+    pub builtin: bool,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(default)]
 pub struct Config {
@@ -102,6 +113,29 @@ pub struct Config {
     /// Optional custom endpoint for the selected provider; empty = default.
     #[serde(default)]
     pub translate_api_url: String,
+    /// AI provider: "api" (OpenAI-compatible HTTP) | "cli" (generic local
+    /// command) | "acp" (Agent Client Protocol agent over stdio).
+    #[serde(default = "default_ai_provider")]
+    pub ai_provider: String,
+    /// OpenAI-compatible API base URL (`/chat/completions` is appended).
+    #[serde(default = "default_ai_base_url")]
+    pub ai_base_url: String,
+    /// Model name sent to the API provider.
+    #[serde(default = "default_ai_model")]
+    pub ai_model: String,
+    /// Generic local CLI command line; prompt is piped to stdin, or passed as
+    /// a single argument where `{prompt}` appears.
+    #[serde(default)]
+    pub ai_cli_command: String,
+    /// ACP agent command line (JSON-RPC over stdio).
+    #[serde(default)]
+    pub ai_acp_command: String,
+    /// Whether the first-use notice (text leaves PopDock) has been accepted.
+    #[serde(default)]
+    pub ai_consent: bool,
+    /// AI action presets: editable built-ins plus user additions.
+    #[serde(default = "default_ai_presets")]
+    pub ai_presets: Vec<AiPreset>,
     /// Config schema revision used for one-time migrations. Field-level
     /// default (0) so configs from older versions trigger `migrate`.
     #[serde(default)]
@@ -150,7 +184,49 @@ fn default_true() -> bool {
     true
 }
 
-pub const CONFIG_REV: u32 = 7;
+fn default_ai_provider() -> String {
+    "api".into()
+}
+
+fn default_ai_base_url() -> String {
+    "https://api.openai.com/v1".into()
+}
+
+fn default_ai_model() -> String {
+    "gpt-4o-mini".into()
+}
+
+/// Built-in AI actions. Ids double as action ids in `enabled_actions`.
+pub fn default_ai_presets() -> Vec<AiPreset> {
+    vec![
+        AiPreset {
+            id: "ai_polish".into(),
+            name: "润色".into(),
+            prompt: "请润色下面这段文字：保持原意与原有语言，使表达更通顺、自然、得体，修正错别字与标点；只输出润色后的文字，不要解释。\n\n{text}".into(),
+            builtin: true,
+        },
+        AiPreset {
+            id: "ai_summarize".into(),
+            name: "摘要".into(),
+            prompt: "请用简洁的语言概括下面这段文字的核心要点。保持原文语言，可用分点列出关键信息；只输出摘要，不要额外说明。\n\n{text}".into(),
+            builtin: true,
+        },
+        AiPreset {
+            id: "ai_explain".into(),
+            name: "解释".into(),
+            prompt: "请用通俗易懂的语言解释下面这段文字，必要时补充背景与例子，帮助我快速理解。使用与原文相同的语言；只输出解释内容。\n\n{text}".into(),
+            builtin: true,
+        },
+        AiPreset {
+            id: "ai_rewrite".into(),
+            name: "改写".into(),
+            prompt: "请改写下面这段文字：保持原意，但换一种更清晰、更有条理或更正式的表达方式。使用与原文相同的语言；只输出改写后的文字，不要解释。\n\n{text}".into(),
+            builtin: true,
+        },
+    ]
+}
+
+pub const CONFIG_REV: u32 = 8;
 
 impl Default for Config {
     fn default() -> Self {
@@ -202,6 +278,13 @@ impl Default for Config {
             translate_target: default_translate_target(),
             translate_provider: default_translate_provider(),
             translate_api_url: String::new(),
+            ai_provider: default_ai_provider(),
+            ai_base_url: default_ai_base_url(),
+            ai_model: default_ai_model(),
+            ai_cli_command: String::new(),
+            ai_acp_command: String::new(),
+            ai_consent: false,
+            ai_presets: default_ai_presets(),
             config_rev: CONFIG_REV,
         }
     }
@@ -304,6 +387,27 @@ fn migrate(cfg: &mut Config) {
         }
         cfg.config_rev = 7;
     }
+    if cfg.config_rev < 8 {
+        // v0.13.0 added AI actions: make sure the four built-in prompts exist
+        // and the API provider has sane defaults. AI actions stay disabled in
+        // `enabled_actions` until the user turns them on in the action list.
+        for d in default_ai_presets() {
+            if !cfg.ai_presets.iter().any(|p| p.id == d.id) {
+                // Keep user presets first and append missing built-ins.
+                cfg.ai_presets.push(d);
+            }
+        }
+        if cfg.ai_provider.trim().is_empty() {
+            cfg.ai_provider = default_ai_provider();
+        }
+        if cfg.ai_base_url.trim().is_empty() {
+            cfg.ai_base_url = default_ai_base_url();
+        }
+        if cfg.ai_model.trim().is_empty() {
+            cfg.ai_model = default_ai_model();
+        }
+        cfg.config_rev = 8;
+    }
 }
 
 pub fn save(app: &AppHandle, cfg: &Config) -> Result<(), String> {
@@ -376,11 +480,66 @@ mod tests {
         let json = r#"{"config_rev":6,"enabled_actions":["copy","translate"]}"#;
         let mut cfg: Config = serde_json::from_str(json).unwrap();
         migrate(&mut cfg);
-        assert_eq!(cfg.config_rev, 7);
+        assert_eq!(cfg.config_rev, CONFIG_REV);
         assert!(cfg.translate_popup);
         assert_eq!(cfg.translate_target, "auto");
         assert_eq!(cfg.translate_provider, "auto");
         assert_eq!(cfg.translate_api_url, "");
+    }
+
+    #[test]
+    fn rev7_config_gets_ai_defaults_and_builtin_presets() {
+        let json = r#"{"config_rev":7,"enabled_actions":["copy","translate"],"ai_provider":"","ai_base_url":"","ai_model":""}"#;
+        let mut cfg: Config = serde_json::from_str(json).unwrap();
+        migrate(&mut cfg);
+        assert_eq!(cfg.config_rev, 8);
+        assert_eq!(cfg.ai_provider, "api");
+        assert_eq!(cfg.ai_base_url, "https://api.openai.com/v1");
+        assert_eq!(cfg.ai_model, "gpt-4o-mini");
+        assert!(!cfg.ai_consent);
+        let ids: Vec<&str> = cfg.ai_presets.iter().map(|p| p.id.as_str()).collect();
+        assert_eq!(ids, vec!["ai_polish", "ai_summarize", "ai_explain", "ai_rewrite"]);
+        assert!(cfg.ai_presets.iter().all(|p| p.builtin && p.prompt.contains("{text}")));
+        // AI actions are opt-in: not silently added to the action bar.
+        assert_eq!(cfg.enabled_actions, vec!["copy", "translate"]);
+    }
+
+    #[test]
+    fn rev7_custom_ai_presets_survive_migration() {
+        let json = r#"{"config_rev":7,"ai_presets":[{"id":"ai_polish","name":"精修","prompt":"自定义 {text}","builtin":true},{"id":"ai_custom_x","name":"列要点","prompt":"列出要点：{text}"}]}"#;
+        let mut cfg: Config = serde_json::from_str(json).unwrap();
+        migrate(&mut cfg);
+        let polish = cfg.ai_presets.iter().find(|p| p.id == "ai_polish").unwrap();
+        assert_eq!(polish.name, "精修");
+        assert_eq!(polish.prompt, "自定义 {text}");
+        assert!(cfg.ai_presets.iter().any(|p| p.id == "ai_custom_x" && !p.builtin));
+        // Missing built-ins are appended, existing order is kept.
+        assert_eq!(cfg.ai_presets.len(), 5);
+        assert_eq!(cfg.ai_presets[0].id, "ai_polish");
+        assert_eq!(cfg.ai_presets[1].id, "ai_custom_x");
+    }
+
+    #[test]
+    fn blank_preset_list_is_respected_on_modern_configs() {
+        // rev 8 configs with an explicit empty list stay empty (user removed all).
+        let json = r#"{"config_rev":8,"ai_presets":[]}"#;
+        let mut cfg: Config = serde_json::from_str(json).unwrap();
+        migrate(&mut cfg);
+        assert!(cfg.ai_presets.is_empty());
+    }
+
+    #[test]
+    fn ai_settings_round_trip() {
+        let json = r#"{"config_rev":8,"ai_provider":"acp","ai_base_url":"http://localhost:11434/v1","ai_model":"qwen2.5:7b","ai_cli_command":"ollama run qwen2.5:7b","ai_acp_command":"claude-code-acp","ai_consent":true,"ai_presets":[{"id":"ai_polish","name":"润色","prompt":"P {text}","builtin":true}]}"#;
+        let mut cfg: Config = serde_json::from_str(json).unwrap();
+        migrate(&mut cfg);
+        assert_eq!(cfg.ai_provider, "acp");
+        assert_eq!(cfg.ai_base_url, "http://localhost:11434/v1");
+        assert_eq!(cfg.ai_model, "qwen2.5:7b");
+        assert_eq!(cfg.ai_cli_command, "ollama run qwen2.5:7b");
+        assert_eq!(cfg.ai_acp_command, "claude-code-acp");
+        assert!(cfg.ai_consent);
+        assert_eq!(cfg.ai_presets.len(), 1);
     }
 
     #[test]

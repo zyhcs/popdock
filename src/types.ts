@@ -4,6 +4,50 @@ export type BarPosition = "auto" | "below" | "above";
 /** Where the hover tooltip bubble appears relative to the bar. */
 export type TooltipPosition = "above" | "below";
 
+/** One AI action preset: an editable prompt template + the bar button name. */
+export interface AiPreset {
+  id: string;
+  name: string;
+  /** Prompt template; `{text}` is replaced by the selection (appended if absent). */
+  prompt: string;
+  builtin?: boolean;
+}
+
+/** Built-in AI presets; keep in sync with `default_ai_presets()` in config.rs. */
+export const DEFAULT_AI_PRESETS: AiPreset[] = [
+  {
+    id: "ai_polish",
+    name: "润色",
+    prompt:
+      "请润色下面这段文字：保持原意与原有语言，使表达更通顺、自然、得体，修正错别字与标点；只输出润色后的文字，不要解释。\n\n{text}",
+    builtin: true,
+  },
+  {
+    id: "ai_summarize",
+    name: "摘要",
+    prompt:
+      "请用简洁的语言概括下面这段文字的核心要点。保持原文语言，可用分点列出关键信息；只输出摘要，不要额外说明。\n\n{text}",
+    builtin: true,
+  },
+  {
+    id: "ai_explain",
+    name: "解释",
+    prompt:
+      "请用通俗易懂的语言解释下面这段文字，必要时补充背景与例子，帮助我快速理解。使用与原文相同的语言；只输出解释内容。\n\n{text}",
+    builtin: true,
+  },
+  {
+    id: "ai_rewrite",
+    name: "改写",
+    prompt:
+      "请改写下面这段文字：保持原意，但换一种更清晰、更有条理或更正式的表达方式。使用与原文相同的语言；只输出改写后的文字，不要解释。\n\n{text}",
+    builtin: true,
+  },
+];
+
+export const DEFAULT_AI_BASE_URL = "https://api.openai.com/v1";
+export const DEFAULT_AI_MODEL = "gpt-4o-mini";
+
 export interface Config {
   theme: ThemeMode;
   /** URL template for the "搜索" action; `{query}` is replaced by the encoded text. */
@@ -70,6 +114,19 @@ export interface Config {
   translate_provider: string;
   /** Optional custom endpoint for the selected provider; empty = default. */
   translate_api_url: string;
+  /** AI provider: "api" (OpenAI-compatible) | "cli" (local command) | "acp" (ACP agent). */
+  ai_provider: string;
+  /** OpenAI-compatible base URL; `/chat/completions` is appended automatically. */
+  ai_base_url: string;
+  ai_model: string;
+  /** Local CLI command line; prompt goes to stdin, or as one argument where `{prompt}` appears. */
+  ai_cli_command: string;
+  /** ACP agent command line (JSON-RPC over stdio). */
+  ai_acp_command: string;
+  /** First-use AI notice accepted. */
+  ai_consent: boolean;
+  /** AI action presets (editable built-ins + custom additions). */
+  ai_presets: AiPreset[];
 }
 
 export const DEFAULT_CONFIG: Config = {
@@ -112,7 +169,7 @@ export const DEFAULT_CONFIG: Config = {
   bar_position: "auto",
   tooltip_position: "above",
   auto_check_update: true,
-  config_rev: 7,
+  config_rev: 8,
   history_enabled: true,
   history_retention_days: 30,
   history_max_entries: 1000,
@@ -140,4 +197,11 @@ export const DEFAULT_CONFIG: Config = {
   translate_target: "auto",
   translate_provider: "auto",
   translate_api_url: "",
+  ai_provider: "api",
+  ai_base_url: DEFAULT_AI_BASE_URL,
+  ai_model: DEFAULT_AI_MODEL,
+  ai_cli_command: "",
+  ai_acp_command: "",
+  ai_consent: false,
+  ai_presets: DEFAULT_AI_PRESETS.map((p) => ({ ...p })),
 };

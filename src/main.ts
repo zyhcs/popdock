@@ -157,7 +157,7 @@ function renderBar(text: string) {
   kbIndex = kbMode ? 0 : -1;
 
   const defs = config.enabled_actions
-    .map(getAction)
+    .map((id) => getAction(id, config))
     .filter((a): a is ActionDef => !!a && (!a.match || a.match(text)));
 
   let lastGroup = "";
@@ -284,6 +284,31 @@ function translateButton(): HTMLButtonElement | null {
   return bar.querySelector<HTMLButtonElement>('.act[data-id="translate"]');
 }
 
+/** Brief feedback without changing the button width (growing labels would
+ * reflow the footer while the window keeps its size and clip the note). */
+function flashBtn(btn: HTMLButtonElement, kind: "ok" | "err", label?: string, ms = 1200) {
+  if (btn.dataset.flashing === "1") return;
+  const span = btn.querySelector("span");
+  const icon = btn.querySelector("svg");
+  if (!span) return;
+  const origLabel = span.textContent || "";
+  const origIcon = icon ? icon.outerHTML : "";
+  btn.dataset.flashing = "1";
+  if (label) span.textContent = label;
+  if (kind === "ok" && icon) icon.outerHTML = ICON_CHECK;
+  btn.classList.toggle("ok", kind === "ok");
+  btn.classList.toggle("err", kind === "err");
+  window.setTimeout(() => {
+    if (btn.isConnected) {
+      span.textContent = origLabel;
+      const cur = btn.querySelector("svg");
+      if (cur && origIcon) cur.outerHTML = origIcon;
+      btn.classList.remove("ok", "err");
+    }
+    delete btn.dataset.flashing;
+  }, ms);
+}
+
 /** Remove the translation bubble and invalidate any in-flight request. */
 function clearTranslation() {
   transSeq++;
@@ -293,6 +318,7 @@ function clearTranslation() {
   }
   translateButton()?.classList.remove("active", "busy");
   transSourceText = "";
+  clearAi();
 }
 
 function closeTranslation() {
@@ -377,28 +403,8 @@ function paintTranslation(box: HTMLDivElement, res: TranslateResult) {
   };
   /** Brief feedback without changing the button width (growing labels would
    * reflow the footer while the window keeps its size and clip the note). */
-  const flash = (btn: HTMLButtonElement, kind: "ok" | "err", label?: string, ms = 1200) => {
-    if (btn.dataset.flashing === "1") return;
-    const span = btn.querySelector("span");
-    const icon = btn.querySelector("svg");
-    if (!span) return;
-    const origLabel = span.textContent || "";
-    const origIcon = icon ? icon.outerHTML : "";
-    btn.dataset.flashing = "1";
-    if (label) span.textContent = label;
-    if (kind === "ok" && icon) icon.outerHTML = ICON_CHECK;
-    btn.classList.toggle("ok", kind === "ok");
-    btn.classList.toggle("err", kind === "err");
-    window.setTimeout(() => {
-      if (btn.isConnected) {
-        span.textContent = origLabel;
-        const cur = btn.querySelector("svg");
-        if (cur && origIcon) cur.outerHTML = origIcon;
-        btn.classList.remove("ok", "err");
-      }
-      delete btn.dataset.flashing;
-    }, ms);
-  };
+  const flash = (btn: HTMLButtonElement, kind: "ok" | "err", label?: string, ms?: number) =>
+    flashBtn(btn, kind, label, ms);
 
   const copyBtn = mk("copy", "复制", ICON_COPY);
   const replaceBtn = mk("replace", "替换", ICON_REPLACE);
@@ -477,10 +483,318 @@ function paintTranslationError(box: HTMLDivElement, message: string) {
   box.appendChild(foot);
 }
 
+// --- AI action bubble (streaming result under the bar) ------------------------
+
+interface AiResult {
+  text: string;
+  provider: string;
+  provider_id: string;
+  preset: string;
+  preset_id: string;
+  elapsed_ms: number;
+}
+
+const AI_ICON = ICON(
+  `<path d="M12 3.5l1.8 4.6 4.7 1.9-4.7 1.9L12 16.5l-1.8-4.6L5.5 10l4.7-1.9L12 3.5Z"/><path d="M18.2 15.4l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2Z"/>`,
+);
+const ICON_RETRY = ICON(`<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>`);
+const ICON_SETTINGS = ICON(
+  `<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>`,
+);
+
+let aiSeq = 0;
+let aiBox: HTMLDivElement | null = null;
+/** Original selection the AI bubble belongs to (sent as the prompt text). */
+let aiSourceText = "";
+let aiPresetId = "";
+let aiRequestId = "";
+let aiRunning = false;
+let aiText = "";
+
+function aiButton(): HTMLButtonElement | null {
+  if (!aiPresetId) return null;
+  return bar.querySelector<HTMLButtonElement>(`.act[data-id="${CSS.escape(aiPresetId)}"]`);
+}
+
+/** Close the AI bubble and stop any in-flight generation. */
+function clearAi(cancelRequest = true) {
+  if (aiRunning && cancelRequest && aiRequestId) {
+    const id = aiRequestId;
+    void Promise.resolve(invoke("ai_cancel", { requestId: id })).catch(() => {});
+  }
+  aiRunning = false;
+  aiSeq++;
+  if (aiBox) {
+    aiBox.remove();
+    aiBox = null;
+  }
+  aiButton()?.classList.remove("active", "busy");
+  aiSourceText = "";
+  aiPresetId = "";
+  aiRequestId = "";
+  aiText = "";
+}
+
+function closeAi() {
+  clearAi();
+  reposition();
+}
+
+function aiProviderLabel(cfg: Config): string {
+  if (cfg.ai_provider === "cli") return "CLI";
+  if (cfg.ai_provider === "acp") return "ACP";
+  return (cfg.ai_model || "").trim() || "API";
+}
+
+function aiConsentText(cfg: Config): string {
+  if (cfg.ai_provider === "cli") {
+    return `此动作会在本机运行命令 ${cfg.ai_cli_command.trim() || "（未配置命令）"} 处理选中的文字。`;
+  }
+  if (cfg.ai_provider === "acp") {
+    return `此动作会在本机启动 ACP Agent（${cfg.ai_acp_command.trim() || "（未配置命令）"}）处理选中的文字。`;
+  }
+  return `此动作会把选中的文字发送给 ${cfg.ai_base_url.trim() || "API 地址"}（模型 ${cfg.ai_model.trim() || "未填写"}）处理。`;
+}
+
+function mkAiBtn(act: string, label: string, icon?: string): HTMLButtonElement {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "trans-btn";
+  b.dataset.act = act;
+  b.innerHTML = `${icon ?? ""}<span>${label}</span>`;
+  return b;
+}
+
+function startAi(presetId: string) {
+  kbOff();
+  clearTranslation();
+  const preset = config.ai_presets.find((p) => p.id === presetId);
+  if (!preset) return;
+  const source = currentText;
+  if (!source.trim()) return;
+  aiSourceText = source;
+  aiPresetId = presetId;
+
+  const box = document.createElement("div");
+  box.className = "trans ai";
+  box.setAttribute("role", "region");
+  box.setAttribute("aria-label", preset.name || "AI 动作");
+  box.innerHTML = `
+    <div class="trans-head">
+      <span class="trans-ico" aria-hidden="true">${AI_ICON}</span>
+      <span class="trans-langs"></span>
+      <span class="trans-prov"></span>
+      <button type="button" class="trans-x" aria-label="关闭">${ICON(
+        `<path d="M6 6l12 12M18 6 6 18"/>`,
+      )}</button>
+    </div>
+    <div class="trans-body loading">
+      <span class="tdot"></span><span class="tdot"></span><span class="tdot"></span>
+    </div>`;
+  box.querySelector<HTMLSpanElement>(".trans-langs")!.textContent = preset.name || "AI";
+  box.querySelector<HTMLSpanElement>(".trans-prov")!.textContent = aiProviderLabel(config);
+  box.querySelector<HTMLButtonElement>(".trans-x")!.addEventListener("click", (e) => {
+    e.stopPropagation();
+    closeAi();
+  });
+  box.addEventListener("mousedown", (e) => e.stopPropagation());
+
+  wrap.appendChild(box);
+  aiBox = box;
+  aiButton()?.classList.add("active");
+  reposition();
+
+  if (!config.ai_consent) {
+    paintAiConsent(box, presetId);
+    return;
+  }
+  requestAi(box, presetId);
+}
+
+function paintAiConsent(box: HTMLDivElement, presetId: string) {
+  const body = box.querySelector<HTMLDivElement>(".trans-body")!;
+  body.classList.remove("loading");
+  body.classList.add("consent");
+  body.textContent = `${aiConsentText(
+    config,
+  )}PopDock 不会保存你的文字与回复。确认后会记住此选择，可在「设置 → 通用 → AI 动作」中查看。`;
+
+  box.querySelector(".trans-foot")?.remove();
+  const foot = document.createElement("div");
+  foot.className = "trans-foot";
+  const actions = document.createElement("div");
+  actions.className = "trans-actions";
+  foot.appendChild(actions);
+
+  const go = mkAiBtn("continue", "继续");
+  go.classList.add("primary");
+  go.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const next: Config = { ...config, ai_consent: true };
+    config = next;
+    void Promise.resolve(invoke("save_config", { config: next })).catch((err) =>
+      dlog(`save ai_consent failed: ${String(err)}`),
+    );
+    requestAi(box, presetId);
+  });
+  const cancel = mkAiBtn("cancel", "取消");
+  cancel.addEventListener("click", (e) => {
+    e.stopPropagation();
+    closeAi();
+  });
+  actions.appendChild(go);
+  actions.appendChild(cancel);
+  box.appendChild(foot);
+  reposition();
+}
+
+function requestAi(box: HTMLDivElement, presetId: string) {
+  const seq = ++aiSeq;
+  const requestId = `ai-${Date.now()}-${seq}`;
+  aiRunning = true;
+  aiRequestId = requestId;
+  aiPresetId = presetId;
+  aiText = "";
+  aiButton()?.classList.add("busy");
+
+  box.classList.remove("failed");
+  box.querySelector<HTMLSpanElement>(".trans-prov")!.textContent = aiProviderLabel(config);
+  box.querySelector(".trans-foot")?.remove();
+  const body = box.querySelector<HTMLDivElement>(".trans-body")!;
+  body.classList.remove("error", "consent", "stream");
+  body.classList.add("loading");
+  body.innerHTML = `<span class="tdot"></span><span class="tdot"></span><span class="tdot"></span>`;
+  reposition();
+
+  const text = clampText(aiSourceText.trim(), config);
+  void (async () => {
+    try {
+      const res = await invoke<AiResult>("ai_run", { requestId, presetId, text });
+      if (seq !== aiSeq) return;
+      aiRunning = false;
+      paintAiResult(box, res);
+    } catch (err) {
+      if (seq !== aiSeq) return;
+      aiRunning = false;
+      const msg = String(err);
+      if (msg.includes("已停止生成")) {
+        // Cancelled from outside (e.g. the bar was hidden or got a new
+        // selection): drop the bubble silently, and do NOT reposition —
+        // repositioning would re-show the bar window.
+        clearAi(false);
+        return;
+      }
+      paintAiError(box, msg);
+    }
+    aiButton()?.classList.remove("busy");
+    if (seq === aiSeq) reposition();
+  })();
+}
+
+void listen<{ request_id: string; delta: string }>("ai-delta", (e) => {
+  if (!aiBox || !aiRunning || e.payload.request_id !== aiRequestId) return;
+  const body = aiBox.querySelector<HTMLDivElement>(".trans-body");
+  if (!body) return;
+  if (body.classList.contains("loading")) {
+    body.classList.remove("loading");
+    body.classList.add("stream");
+    body.textContent = "";
+  }
+  aiText += e.payload.delta;
+  body.textContent = aiText;
+  body.scrollTop = body.scrollHeight;
+  reposition();
+});
+
+function paintAiResult(box: HTMLDivElement, res: AiResult) {
+  box.querySelector<HTMLSpanElement>(".trans-prov")!.textContent = res.provider;
+  const body = box.querySelector<HTMLDivElement>(".trans-body")!;
+  body.classList.remove("loading", "error", "consent");
+  body.classList.add("stream");
+  aiText = res.text;
+  body.textContent = res.text;
+  body.scrollTop = 0;
+
+  const text = res.text;
+  box.querySelector(".trans-foot")?.remove();
+  const foot = document.createElement("div");
+  foot.className = "trans-foot";
+  const actions = document.createElement("div");
+  actions.className = "trans-actions";
+  foot.appendChild(actions);
+
+  const copyBtn = mkAiBtn("copy", "复制", ICON_COPY);
+  const replaceBtn = mkAiBtn("replace", "替换", ICON_REPLACE);
+  const speakBtn = mkAiBtn("speak", "朗读", ICON_SPEAK);
+  const retryBtn = mkAiBtn("retry", "重试", ICON_RETRY);
+  actions.append(copyBtn, replaceBtn, speakBtn, retryBtn);
+
+  const privacy = document.createElement("span");
+  privacy.className = "trans-privacy";
+  const secs = (res.elapsed_ms / 1000).toFixed(1);
+  privacy.textContent = `由 ${res.provider} 生成 · ${secs} 秒 · 仅本次 · 不保存`;
+  foot.appendChild(privacy);
+  box.appendChild(foot);
+
+  copyBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    void invoke("copy_text", { text })
+      .then(() => flashBtn(copyBtn, "ok"))
+      .catch(() => flashBtn(copyBtn, "err", "失败", 1800));
+  });
+  replaceBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    void invoke("paste_text", { text })
+      .then(() => window.setTimeout(() => void invoke("hide_bar"), 200))
+      .catch(() => flashBtn(replaceBtn, "err", "失败", 1800));
+  });
+  speakBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    void invoke("speak", { text })
+      .then(() => flashBtn(speakBtn, "ok", undefined, 900))
+      .catch(() => flashBtn(speakBtn, "err", "失败", 1800));
+  });
+  retryBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    requestAi(box, aiPresetId);
+  });
+
+  recordHistory("ai", text);
+}
+
+function paintAiError(box: HTMLDivElement, message: string) {
+  box.classList.add("failed");
+  box.querySelector<HTMLSpanElement>(".trans-prov")!.textContent = "失败";
+  const body = box.querySelector<HTMLDivElement>(".trans-body")!;
+  body.classList.remove("loading", "consent", "stream");
+  body.classList.add("error");
+  body.textContent = message;
+
+  box.querySelector(".trans-foot")?.remove();
+  const foot = document.createElement("div");
+  foot.className = "trans-foot";
+  const actions = document.createElement("div");
+  actions.className = "trans-actions";
+  foot.appendChild(actions);
+
+  const retry = mkAiBtn("retry", "重试", ICON_RETRY);
+  retry.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (aiBox === box) requestAi(box, aiPresetId);
+  });
+  const settings = mkAiBtn("settings", "AI 设置", ICON_SETTINGS);
+  settings.addEventListener("click", (e) => {
+    e.stopPropagation();
+    void Promise.resolve(invoke("show_settings")).catch(() => {});
+  });
+  actions.append(retry, settings);
+  box.appendChild(foot);
+}
+
 async function onAction(def: ActionDef, btn: HTMLButtonElement) {
   if (btn.classList.contains("busy")) return;
   btn.classList.add("busy");
-  if (def.id !== "translate") clearTranslation();
+  if (def.id !== "translate" && def.group !== "ai") clearTranslation();
   try {
     const outcome = await def.run(currentText, config);
     if (outcome && outcome.kind === "info") {
@@ -489,6 +803,10 @@ async function onAction(def: ActionDef, btn: HTMLButtonElement) {
     }
     if (outcome && outcome.kind === "translate") {
       startTranslation();
+      return;
+    }
+    if (outcome && outcome.kind === "ai") {
+      startAi(outcome.presetId);
       return;
     }
     btn.classList.remove("busy");

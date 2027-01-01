@@ -636,6 +636,42 @@ html[data-tip-anim="none"] .act:focus-visible .tip {
   letter-spacing: 0.01em;
 }
 
+/* ---- AI action bubble (streaming result) ---- */
+.trans.ai {
+  max-width: 360px;
+}
+
+.trans.ai .trans-ico {
+  color: #a78bfa;
+}
+
+.trans-body.stream {
+  max-height: 260px;
+}
+
+.trans-body.consent {
+  color: var(--fg);
+  opacity: 0.88;
+  font-size: 12.5px;
+  line-height: 1.55;
+  white-space: normal;
+}
+
+.trans-btn.primary {
+  background: var(--accent);
+  border-color: transparent;
+  color: #fff;
+}
+
+.trans-btn.primary:hover {
+  background: color-mix(in srgb, var(--accent) 86%, #000);
+}
+
+:root[data-theme="light"] .trans-btn.primary {
+  background: var(--accent);
+  color: #fff;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bar.anim {
     animation: none !important;

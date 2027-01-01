@@ -26,6 +26,7 @@ const KIND_META: Record<string, KindMeta> = {
   link: { label: "链接", group: "link", color: "#0ea5e9" },
   search: { label: "搜索", group: "link", color: "#0284c7" },
   translate: { label: "翻译", group: "link", color: "#f59e0b" },
+  ai: { label: "AI", group: "other", color: "#a78bfa" },
   edit: { label: "编辑", group: "edit", color: "#14b8a6" },
   pin: { label: "贴纸", group: "other", color: "#ec4899" },
   speak: { label: "朗读", group: "other", color: "#f97316" },

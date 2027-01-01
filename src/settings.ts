@@ -1,8 +1,18 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import "./settings.css";
-import { ACTIONS, getAction, type ActionDef } from "./actions";
-import { DEFAULT_CONFIG, type BarPosition, type Config, type ThemeMode, type TooltipPosition } from "./types";
+import { allActions, getAction, type ActionDef } from "./actions";
+import {
+  DEFAULT_AI_BASE_URL,
+  DEFAULT_AI_MODEL,
+  DEFAULT_AI_PRESETS,
+  DEFAULT_CONFIG,
+  type AiPreset,
+  type BarPosition,
+  type Config,
+  type ThemeMode,
+  type TooltipPosition,
+} from "./types";
 import {
   DEFAULT_SEARCH_TEMPLATE,
   DEFAULT_TRANSLATE_TEMPLATE,
@@ -51,6 +61,26 @@ const translateApiKey = $<HTMLInputElement>("translate-api-key");
 const clearTranslateKeyBtn = $<HTMLButtonElement>("clear-translate-key");
 const translateKeyStatus = $<HTMLDivElement>("translate-key-status");
 const onboardingBtn = $<HTMLButtonElement>("open-onboarding");
+// AI 动作 card
+const aiProviderSeg = $<HTMLDivElement>("ai-provider-seg");
+const aiServiceRow = $<HTMLDivElement>("ai-service-row");
+const aiModelRow = $<HTMLDivElement>("ai-model-row");
+const aiKeyRow = $<HTMLDivElement>("ai-key-row");
+const aiCliRow = $<HTMLDivElement>("ai-cli-row");
+const aiAcpRow = $<HTMLDivElement>("ai-acp-row");
+const aiApiService = $<HTMLSelectElement>("ai-api-service");
+const aiBaseUrl = $<HTMLInputElement>("ai-base-url");
+const aiModel = $<HTMLInputElement>("ai-model");
+const aiModelList = $<HTMLDataListElement>("ai-model-list");
+const aiApiKey = $<HTMLInputElement>("ai-api-key");
+const clearAiKeyBtn = $<HTMLButtonElement>("clear-ai-key");
+const aiKeyStatus = $<HTMLDivElement>("ai-key-status");
+const aiCliCommand = $<HTMLInputElement>("ai-cli-command");
+const aiAcpCommand = $<HTMLInputElement>("ai-acp-command");
+const aiTestBtn = $<HTMLButtonElement>("ai-test");
+const aiTestStatus = $<HTMLDivElement>("ai-test-status");
+const aiPresetsEl = $<HTMLDivElement>("ai-presets");
+const aiAddPresetBtn = $<HTMLButtonElement>("ai-add-preset");
 const actionsEl = $<HTMLDivElement>("actions");
 const statusEl = $<HTMLSpanElement>("status");
 const saveBtn = $<HTMLButtonElement>("save");
@@ -99,15 +129,16 @@ fillPresetSelect(searchSelect, SEARCH_PRESETS);
 fillPresetSelect(translateSelect, TRANSLATE_PRESETS);
 
 let config: Config = structuredClone(DEFAULT_CONFIG);
-/** Display order of all actions (enabled + disabled). */
-let order: string[] = ACTIONS.map((a) => a.id);
+/** Display order of all actions (enabled + disabled), including AI presets. */
+let order: string[] = allActions(config).map((a) => a.id);
 
 const enabledSet = () => new Set(config.enabled_actions);
 
 function normalizeOrder(cfg: Config): string[] {
-  const known = new Set(ACTIONS.map((a) => a.id));
+  const all = allActions(cfg).map((a) => a.id);
+  const known = new Set(all);
   const enabled = cfg.enabled_actions.filter((id) => known.has(id));
-  const rest = ACTIONS.map((a) => a.id).filter((id) => !enabled.includes(id));
+  const rest = all.filter((id) => !enabled.includes(id));
   return [...enabled, ...rest];
 }
 
@@ -167,6 +198,12 @@ function switchTab(id: TabId, opts: { focus?: boolean; persist?: boolean } = {})
     window.setTimeout(() => playPreview(), 80);
   } else {
     stopPreview();
+  }
+  // Prompt textareas can only be measured once the general tab is visible.
+  if (id === "general") {
+    aiPresetsEl
+      .querySelectorAll<HTMLTextAreaElement>(".ai-preset-prompt")
+      .forEach(fitAiPrompt);
   }
 }
 
@@ -323,6 +360,263 @@ async function refreshTranslateKey() {
   renderTranslate();
 }
 
+// --- AI actions card -------------------------------------------------------
+
+const AI_PROVIDERS = ["api", "cli", "acp"] as const;
+type AiProviderId = (typeof AI_PROVIDERS)[number];
+
+interface AiService {
+  id: string;
+  name: string;
+  baseUrl: string;
+  models: string[];
+}
+
+const AI_SERVICES: AiService[] = [
+  {
+    id: "openai",
+    name: "OpenAI",
+    baseUrl: DEFAULT_AI_BASE_URL,
+    models: ["gpt-4o-mini", "gpt-4o", "gpt-4.1-mini", "gpt-4.1"],
+  },
+  {
+    id: "deepseek",
+    name: "DeepSeek",
+    baseUrl: "https://api.deepseek.com/v1",
+    models: ["deepseek-chat", "deepseek-reasoner"],
+  },
+  {
+    id: "qwen",
+    name: "通义千问（阿里云百炼）",
+    baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    models: ["qwen-plus", "qwen-turbo", "qwen-max"],
+  },
+  {
+    id: "moonshot",
+    name: "Kimi（Moonshot）",
+    baseUrl: "https://api.moonshot.cn/v1",
+    models: ["moonshot-v1-8k", "moonshot-v1-32k"],
+  },
+  {
+    id: "siliconflow",
+    name: "硅基流动 SiliconFlow",
+    baseUrl: "https://api.siliconflow.cn/v1",
+    models: ["deepseek-ai/DeepSeek-V3", "Qwen/Qwen2.5-72B-Instruct"],
+  },
+  {
+    id: "zhipu",
+    name: "智谱 GLM",
+    baseUrl: "https://open.bigmodel.cn/api/paas/v4",
+    models: ["glm-4-flash", "glm-4-plus"],
+  },
+  {
+    id: "ollama",
+    name: "Ollama（本机，无需密钥）",
+    baseUrl: "http://localhost:11434/v1",
+    models: ["qwen3", "llama3.2", "gemma3"],
+  },
+  { id: "custom", name: "自定义接口地址…", baseUrl: "", models: [] },
+];
+
+const CUSTOM_AI_PROMPT = "请按要求处理下面这段文字：\n\n{text}";
+
+let hasAiKey = false;
+
+function fillAiServices() {
+  aiApiService.innerHTML = "";
+  for (const s of AI_SERVICES) {
+    const opt = document.createElement("option");
+    opt.value = s.id;
+    opt.textContent = s.name;
+    aiApiService.appendChild(opt);
+  }
+}
+
+function aiProviderId(): AiProviderId {
+  const v = config.ai_provider;
+  return (AI_PROVIDERS as readonly string[]).includes(v) ? (v as AiProviderId) : "api";
+}
+
+/** Match a base URL against the built-in service list (trailing slash ignored). */
+function aiServiceId(baseUrl: string): string {
+  const b = (baseUrl || "").trim().replace(/\/+$/, "").toLowerCase();
+  if (!b) return "custom";
+  const hit = AI_SERVICES.find(
+    (s) => s.baseUrl && s.baseUrl.replace(/\/+$/, "").toLowerCase() === b,
+  );
+  return hit ? hit.id : "custom";
+}
+
+/** Update the service select, model suggestions and placeholders for a service. */
+function syncAiServiceUi(svc: AiService | undefined) {
+  aiApiService.value = svc ? svc.id : "custom";
+  aiModelList.innerHTML = "";
+  for (const m of svc?.models ?? []) {
+    const o = document.createElement("option");
+    o.value = m;
+    aiModelList.appendChild(o);
+  }
+  aiBaseUrl.placeholder = svc?.baseUrl || "https://api.openai.com/v1";
+  aiModel.placeholder = svc?.models[0] || "gpt-4o-mini";
+}
+
+/** Sync the AI 动作 card: provider-specific fields, key status and prompt templates. */
+function renderAi() {
+  if (!Array.isArray(config.ai_presets)) config.ai_presets = structuredClone(DEFAULT_AI_PRESETS);
+  const provider = aiProviderId();
+  setSeg(aiProviderSeg, provider);
+  const api = provider === "api";
+  aiServiceRow.hidden = !api;
+  aiModelRow.hidden = !api;
+  aiKeyRow.hidden = !api;
+  aiCliRow.hidden = provider !== "cli";
+  aiAcpRow.hidden = provider !== "acp";
+
+  aiBaseUrl.value = config.ai_base_url || "";
+  const svc = AI_SERVICES.find((s) => s.id === aiServiceId(config.ai_base_url || ""));
+  syncAiServiceUi(svc);
+  aiModel.value = config.ai_model || "";
+  aiCliCommand.value = config.ai_cli_command || "";
+  aiAcpCommand.value = config.ai_acp_command || "";
+
+  aiApiKey.value = "";
+  clearAiKeyBtn.hidden = !hasAiKey;
+  if (hasAiKey) {
+    aiKeyStatus.textContent = "已保存密钥到 Windows 凭据管理器（不写入配置文件）";
+    aiKeyStatus.className = "key-status ok";
+  } else if (svc?.id === "ollama") {
+    aiKeyStatus.textContent = "本机 Ollama 通常无需密钥，可留空";
+    aiKeyStatus.className = "key-status";
+  } else {
+    aiKeyStatus.textContent = "尚未填写密钥";
+    aiKeyStatus.className = "key-status";
+  }
+  renderAiPresets();
+}
+
+async function refreshAiKey() {
+  try {
+    hasAiKey = await invoke<boolean>("has_ai_key");
+  } catch {
+    hasAiKey = false;
+  }
+  renderAi();
+}
+
+/** Grow a prompt textarea to fit its content (capped, resizable by hand). */
+function fitAiPrompt(el: HTMLTextAreaElement) {
+  el.style.height = "auto";
+  const h = el.scrollHeight;
+  if (h > 0) el.style.height = `${Math.min(240, h + 2)}px`;
+}
+
+function renderAiPresets() {
+  aiPresetsEl.innerHTML = "";
+  const presets = config.ai_presets ?? [];
+  presets.forEach((p) => {
+    const card = document.createElement("div");
+    card.className = "ai-preset";
+    card.dataset.id = p.id;
+
+    const head = document.createElement("div");
+    head.className = "ai-preset-head";
+    const nameInput = document.createElement("input");
+    nameInput.type = "text";
+    nameInput.className = "ai-preset-name";
+    nameInput.value = p.name;
+    nameInput.maxLength = 24;
+    nameInput.placeholder = "动作名称";
+    nameInput.setAttribute("aria-label", "AI 动作名称");
+    nameInput.addEventListener("input", () => {
+      p.name = nameInput.value;
+      markDirty();
+    });
+    nameInput.addEventListener("change", () => renderActions());
+
+    const tag = document.createElement("span");
+    tag.className = "a-tag";
+    tag.textContent = p.builtin ? "内置" : "自定义";
+
+    const actions = document.createElement("div");
+    actions.className = "ai-preset-actions";
+    if (p.builtin) {
+      const reset = document.createElement("button");
+      reset.type = "button";
+      reset.className = "ghost";
+      reset.textContent = "恢复默认";
+      reset.title = "把名称与提示词恢复为内置默认值";
+      reset.addEventListener("click", () => {
+        const def = DEFAULT_AI_PRESETS.find((d) => d.id === p.id);
+        if (!def) return;
+        p.name = def.name;
+        p.prompt = def.prompt;
+        renderAiPresets();
+        renderActions();
+        markDirty();
+      });
+      actions.appendChild(reset);
+    } else {
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "ghost danger";
+      del.textContent = "删除";
+      del.addEventListener("click", () => {
+        config.ai_presets = config.ai_presets.filter((x) => x.id !== p.id);
+        config.enabled_actions = config.enabled_actions.filter((x) => x !== p.id);
+        order = order.filter((x) => x !== p.id);
+        renderAiPresets();
+        renderActions();
+        markDirty();
+      });
+      actions.appendChild(del);
+    }
+    head.append(nameInput, tag, actions);
+
+    const prompt = document.createElement("textarea");
+    prompt.className = "ai-preset-prompt";
+    prompt.rows = 3;
+    prompt.spellcheck = false;
+    prompt.value = p.prompt;
+    prompt.placeholder = "提示词，例如：请把下面这段文字翻译成英文：\n\n{text}";
+    prompt.setAttribute("aria-label", `${p.name || "AI 动作"} 提示词`);
+    prompt.addEventListener("input", () => {
+      p.prompt = prompt.value;
+      fitAiPrompt(prompt);
+      markDirty();
+    });
+
+    card.append(head, prompt);
+    aiPresetsEl.appendChild(card);
+    window.requestAnimationFrame(() => fitAiPrompt(prompt));
+  });
+}
+
+function addAiPreset() {
+  if (!Array.isArray(config.ai_presets)) config.ai_presets = structuredClone(DEFAULT_AI_PRESETS);
+  const customCount = config.ai_presets.filter((p) => !p.builtin).length;
+  const id = `ai_custom_${Date.now().toString(36)}_${customCount + 1}`;
+  const preset: AiPreset = {
+    id,
+    name: `自定义动作 ${customCount + 1}`,
+    prompt: CUSTOM_AI_PROMPT,
+    builtin: false,
+  };
+  config.ai_presets.push(preset);
+  if (!order.includes(id)) order.push(id);
+  renderAiPresets();
+  renderActions();
+  markDirty();
+  const card = Array.from(aiPresetsEl.querySelectorAll<HTMLElement>(".ai-preset")).find(
+    (el) => el.dataset.id === id,
+  );
+  card?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  const nameEl = card?.querySelector<HTMLInputElement>(".ai-preset-name");
+  nameEl?.focus();
+  nameEl?.select();
+}
+
+fillAiServices();
+
 function renderGeneralExtras() {
   const hk = HOTKEY_OPTIONS.includes(config.hotkey) ? config.hotkey : "Ctrl+Alt+Space";
   hotkeySelect.value = hk;
@@ -338,6 +632,7 @@ function renderGeneralExtras() {
   chipShowClose.checked = config.chip_show_close !== false;
   chipOptions.classList.toggle("disabled", config.pending_hint === false);
   renderTranslate();
+  renderAi();
 }
 
 function iconNode(def: ActionDef): HTMLDivElement {
@@ -466,7 +761,7 @@ function renderActions() {
   const enabled = enabledSet();
 
   order.forEach((id, index) => {
-    const def = getAction(id);
+    const def = getAction(id, config);
     if (!def) return;
     const on = enabled.has(id);
 
@@ -538,6 +833,11 @@ function renderActions() {
       const tag = document.createElement("span");
       tag.className = "a-tag";
       tag.textContent = "按内容显示";
+      name.appendChild(tag);
+    } else if (def.group === "ai") {
+      const tag = document.createElement("span");
+      tag.className = "a-tag";
+      tag.textContent = "AI";
       name.appendChild(tag);
     }
     const hint = document.createElement("div");
@@ -786,6 +1086,107 @@ clearTranslateKeyBtn.addEventListener("click", async () => {
   }
 });
 
+aiProviderSeg.addEventListener("click", (e) => {
+  const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-value]");
+  if (!btn) return;
+  const v = btn.dataset.value;
+  config.ai_provider = (AI_PROVIDERS as readonly string[]).includes(v || "") ? v! : "api";
+  renderAi();
+  markDirty();
+});
+
+aiApiService.addEventListener("change", () => {
+  const svc = AI_SERVICES.find((s) => s.id === aiApiService.value);
+  if (!svc) return;
+  if (svc.id === "custom") {
+    syncAiServiceUi(svc);
+    aiBaseUrl.focus();
+    aiBaseUrl.select();
+    return;
+  }
+  config.ai_base_url = svc.baseUrl;
+  if (!svc.models.includes(config.ai_model)) {
+    config.ai_model = svc.models[0] || DEFAULT_AI_MODEL;
+  }
+  renderAi();
+  markDirty();
+});
+
+aiBaseUrl.addEventListener("input", () => {
+  config.ai_base_url = aiBaseUrl.value.trim();
+  const svc = AI_SERVICES.find((s) => s.id === aiServiceId(config.ai_base_url));
+  syncAiServiceUi(svc);
+  markDirty();
+});
+
+aiModel.addEventListener("input", () => {
+  config.ai_model = aiModel.value.trim();
+  markDirty();
+});
+
+aiApiKey.addEventListener("input", () => {
+  markDirty();
+});
+
+aiCliCommand.addEventListener("input", () => {
+  config.ai_cli_command = aiCliCommand.value.trim();
+  markDirty();
+});
+
+aiAcpCommand.addEventListener("input", () => {
+  config.ai_acp_command = aiAcpCommand.value.trim();
+  markDirty();
+});
+
+aiAddPresetBtn.addEventListener("click", () => {
+  addAiPreset();
+});
+
+clearAiKeyBtn.addEventListener("click", async () => {
+  clearAiKeyBtn.disabled = true;
+  try {
+    hasAiKey = await invoke<boolean>("set_ai_key", { key: "" });
+    renderAi();
+    setStatus("已清除 AI 密钥", "saved");
+    window.setTimeout(() => {
+      if (statusEl.textContent === "已清除 AI 密钥") setStatus("");
+    }, 2000);
+  } catch (err) {
+    setStatus(`清除 AI 密钥失败：${String(err)}`, "dirty");
+  } finally {
+    clearAiKeyBtn.disabled = false;
+  }
+});
+
+aiTestBtn.addEventListener("click", async () => {
+  aiTestBtn.disabled = true;
+  aiTestStatus.textContent = "正在测试连接…（本地 CLI / ACP 可能较慢）";
+  aiTestStatus.className = "hint";
+  try {
+    const testCfg: Config = {
+      ...config,
+      ai_presets: Array.isArray(config.ai_presets) ? config.ai_presets : [],
+      ai_provider: aiProviderId(),
+      ai_base_url: aiBaseUrl.value.trim() || DEFAULT_AI_BASE_URL,
+      ai_model: aiModel.value.trim() || DEFAULT_AI_MODEL,
+      ai_cli_command: aiCliCommand.value.trim(),
+      ai_acp_command: aiAcpCommand.value.trim(),
+    };
+    const typedKey = aiApiKey.value.trim();
+    const reply = await invoke<string>("ai_test", {
+      config: testCfg,
+      key: typedKey || null,
+    });
+    aiTestStatus.textContent = `连接成功：${reply}`;
+    aiTestStatus.className = "hint ok";
+  } catch (err) {
+    aiTestStatus.textContent = `连接失败：${String(err)}`;
+    aiTestStatus.className = "hint err";
+  } finally {
+    aiTestBtn.disabled = false;
+  }
+});
+
 onboardingBtn.addEventListener("click", () => {
   void invoke("open_onboarding").catch(() => {});
 });
@@ -815,6 +1216,31 @@ saveBtn.addEventListener("click", async () => {
       hasTranslateKey = await invoke<boolean>("set_translate_key", { key: newKey });
       translateApiKey.value = "";
     }
+    // AI 动作
+    config.ai_provider = aiProviderId();
+    config.ai_base_url = aiBaseUrl.value.trim() || DEFAULT_AI_BASE_URL;
+    config.ai_model = aiModel.value.trim() || DEFAULT_AI_MODEL;
+    config.ai_cli_command = aiCliCommand.value.trim();
+    config.ai_acp_command = aiAcpCommand.value.trim();
+    if (!Array.isArray(config.ai_presets)) config.ai_presets = structuredClone(DEFAULT_AI_PRESETS);
+    for (const p of config.ai_presets) {
+      p.name = (p.name || "").trim();
+      p.prompt = (p.prompt || "").trim();
+    }
+    const blankPreset = config.ai_presets.find((p) => !p.name || !p.prompt);
+    if (blankPreset) {
+      setStatus(
+        `${blankPreset.builtin ? "内置" : "自定义"} AI 动作「${blankPreset.name || "未命名"}」的名称与提示词不能为空`,
+        "dirty",
+      );
+      switchTab("general");
+      return;
+    }
+    const newAiKey = aiApiKey.value.trim();
+    if (newAiKey) {
+      hasAiKey = await invoke<boolean>("set_ai_key", { key: newAiKey });
+      aiApiKey.value = "";
+    }
     config.search_template = config.search_template.trim() || DEFAULT_SEARCH_TEMPLATE;
     config.translate_template = config.translate_template.trim() || DEFAULT_TRANSLATE_TEMPLATE;
     if (!config.search_template.includes(QUERY_PLACEHOLDER)) {
@@ -829,6 +1255,7 @@ saveBtn.addEventListener("click", async () => {
     renderGeneralExtras();
     renderTemplates();
     void refreshTranslateKey();
+    void refreshAiKey();
     void refreshHistoryInfo();
     setStatus("已保存", "saved");
     window.setTimeout(() => {
@@ -1767,6 +2194,7 @@ async function init() {
   renderAll();
   setStatus("");
   void refreshTranslateKey();
+  void refreshAiKey();
   void refreshHistoryInfo();
   void invoke("debug_log", { msg: "settings page loaded" }).catch(() => {});
   void initUpdate();
