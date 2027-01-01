@@ -609,7 +609,7 @@
       <div class="wrap">
         <div class="hero-grid">
           <div class="hero-copy">
-            <span class="pill"><span class="ver">v0.13.2</span>Windows 10 / 11 · 免费开源</span>
+            <span class="pill"><span class="ver">v0.14.0</span>Windows 10 / 11 · 免费开源</span>
             <h1>选中文字，<br /><span class="grad-text">即刻唤出动作栏。</span></h1>
             <p class="hero-lead">PopDock 常驻系统托盘。在任意应用里划选或双击选中一段文字，鼠标旁立刻浮现一条毛玻璃质感的悬浮动作栏：复制、贴到屏幕、搜索、翻译、AI 润色、朗读、整理文本、字数统计……一步完成，而且不抢焦点。</p>
             <div class="hero-cta">
@@ -655,7 +655,7 @@
       <div class="stats">
         <div class="stat"><b>27+</b><span>内置动作 + 可自定义的 AI 动作，覆盖剪贴板、网页与文本处理</span></div>
         <div class="stat"><b>6</b><span>套外观预设，尺寸 / 颜色 / 动画逐项可调</span></div>
-        <div class="stat"><b>5</b><span>个设置页签：外观 / 通用 / 动作栏 / 历史记录 / 更新</span></div>
+        <div class="stat"><b>9</b><span>个分组设置页：基础 / 功能 / 数据，相关配置与动作开关放一起</span></div>
         <div class="stat"><b>~1.5 MB</b><span>安装包体积，基于 Rust + Tauri v2</span></div>
       </div>
     </section>
@@ -741,8 +741,8 @@
           </article>
           <article class="feat reveal">
             <div class="fic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></svg></div>
-            <h3>页签式设置</h3>
-            <p>外观 / 通用 / 动作栏 / 历史记录 / 更新五个页签分区切换，不用在长页面里滚动；支持方向键切换，并记住上次停留的位置。在「通用」里还能调整快捷键、排除的应用、全屏暂停与开机自启。</p>
+            <h3>分组式设置</h3>
+            <p>左侧按「基础 / 功能 / 数据」分组：外观、触发与行为、系统、动作栏、搜索、划词即译、AI 动作、历史记录与更新，共 9 个分区。相关配置与动作开关放在同一页——例如在「AI 动作」里直接开关按钮、选接入方式与模型、改提示词；支持侧栏搜索与方向键切换，记住上次停留的位置。</p>
           </article>
           <article class="feat reveal">
             <div class="fic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/><path d="M1.5 14h5M9.5 8h5M17.5 16h5"/></svg></div>
@@ -936,13 +936,14 @@
         <div class="sec-head reveal">
           <span class="eyebrow">界面预览</span>
           <h2>每一处都能按自己的习惯来</h2>
-          <p class="lead">页签式设置页把外观、通用、动作栏、历史记录与更新分开管理；下面是实际运行界面的截图与录屏。</p>
+          <p class="lead">左侧分组导航把外观、触发与行为、动作栏、AI 动作、历史记录与更新各自独立管理，相关配置就在同一页；下面是实际运行界面的截图与录屏。</p>
         </div>
 
-        <div class="tabs reveal" role="tablist" id="shotTabs" aria-label="设置页页签">
+        <div class="tabs reveal" role="tablist" id="shotTabs" aria-label="设置页分区">
           <button type="button" class="tab" role="tab" data-shot="appearance" aria-selected="true">外观</button>
-          <button type="button" class="tab" role="tab" data-shot="general" aria-selected="false">通用</button>
+          <button type="button" class="tab" role="tab" data-shot="general" aria-selected="false">触发与行为</button>
           <button type="button" class="tab" role="tab" data-shot="actions" aria-selected="false">动作栏</button>
+          <button type="button" class="tab" role="tab" data-shot="ai" aria-selected="false">AI 动作</button>
           <button type="button" class="tab" role="tab" data-shot="histsettings" aria-selected="false">历史记录</button>
           <button type="button" class="tab" role="tab" data-shot="update" aria-selected="false">更新</button>
         </div>
@@ -953,12 +954,16 @@
             <figcaption>外观页签：六套预设方案一键套用，图标 / 字号 / 边距 / 强调色与出现、悬停、气泡动画逐项可调；预览区自动循环演示。</figcaption>
           </figure>
           <figure class="shot-panel" data-panel="general" hidden>
-            <img src="assets/screenshot-general.png" width="1000" height="912" alt="PopDock 设置页「通用」页签：划词即译（动作栏内译文浮窗、目标语言、翻译接口与隐私提示）、复制后待粘贴提示、胶囊外观与内容、快捷键呼出与排除的应用，下方还有 AI 动作卡片" loading="lazy" />
-            <figcaption>通用页签：划词即译与 AI 动作两张卡片都在这里——开关译文浮窗、选择目标语言与翻译接口（免费接口 / DeepL / LibreTranslate），或配置 AI 接入方式（API / 本地 CLI / ACP Agent）与提示词模板；上方还有待粘贴胶囊、快捷键、排除应用与搜索 / 翻译的 {query} 模板。</figcaption>
+            <img src="assets/screenshot-general.png" width="1000" height="912" alt="PopDock 设置页「触发与行为」分区：动作栏与提示气泡位置、划词与双击触发、触发延迟、文本上限、待粘贴胶囊外观与内容、快捷键呼出、全屏自动暂停与排除的应用" loading="lazy" />
+            <figcaption>触发与行为：位置、触发方式、待粘贴胶囊、快捷键、全屏暂停与排除应用集中在一页，不用再跨分区找。</figcaption>
           </figure>
           <figure class="shot-panel" data-panel="actions" hidden>
-            <img src="assets/screenshot-actions.png" width="1000" height="892" alt="PopDock 设置页「动作栏」页签：拖动动作左侧手柄调整顺序，显示跟随浮标与插入线" loading="lazy" />
-            <figcaption>动作栏页签：开关控制每个动作是否显示，按住手柄上下拖动即可排序，也可以使用 ↑ ↓ 微调。</figcaption>
+            <img src="assets/screenshot-actions.png" width="1000" height="892" alt="PopDock 设置页「动作栏」分区：拖动动作左侧手柄调整顺序，搜索、翻译与 AI 动作行带「配置」直达按钮" loading="lazy" />
+            <figcaption>动作栏分区：开关控制每个动作是否显示，按住手柄上下拖动即可排序，也可以使用 ↑ ↓ 微调；需要配置参数的动作可点行内「配置」跳到对应分区。</figcaption>
+          </figure>
+          <figure class="shot-panel" data-panel="ai" hidden>
+            <img src="assets/screenshot-ai-settings.png" width="1000" height="912" alt="PopDock 设置页「AI 动作」分区：上方是 AI 动作栏开关，下面紧接接入方式（API / 本地 CLI / ACP Agent）、API 服务、模型与提示词模板" loading="lazy" />
+            <figcaption>AI 动作分区：动作开关、接入方式、API / 模型 / 密钥、本机工具检测与模型选择、提示词模板和连接测试全部放在同一页，调整完就能保存。</figcaption>
           </figure>
           <figure class="shot-panel" data-panel="histsettings" hidden>
             <img src="assets/screenshot-history-settings.png" width="1000" height="892" alt="PopDock 设置页「历史记录」页签：记录开关、保留天数、最多保留条数、存储目录与管理入口" loading="lazy" />
@@ -1006,12 +1011,12 @@
 
           <article class="gcard reveal">
             <div class="gmedia">
-              <img src="assets/screenshot-ai-settings.png" width="1000" height="912" alt="PopDock 设置页「通用」页签的 AI 动作卡片：接入方式可选 API、本地 CLI 与 ACP Agent，本图选中本地 CLI，下方显示「自动检测到本机的 1 个 AI 工具」与「Antigravity（Gemini）」芯片，点选即可填入推荐命令" loading="lazy" />
+              <img src="assets/screenshot-ai-settings.png" width="1000" height="912" alt="PopDock 设置页「AI 动作」分区：上方直接开关每个 AI 动作，下面紧接接入方式（API / 本地 CLI / ACP Agent）、API 服务、模型与提示词模板" loading="lazy" />
               <span class="tag">真实截图</span>
             </div>
             <div class="gcopy">
               <h3>AI 接入与提示词模板</h3>
-              <p>「API / 本地 CLI / ACP Agent」三种接入方式随选随配：API 内置 OpenAI、DeepSeek、通义千问、Kimi、硅基流动、智谱与 Ollama 预设；本地 CLI / ACP 模式会自动检测本机已装的 AI 工具（Antigravity 的 agy、OpenCode、Gemini CLI、Ollama 等），点一下芯片就填好推荐命令，agy 与 Ollama 还能一键获取模型列表、点模型芯片自动改写命令（<code>--model</code> / <code>run &lt;模型&gt;</code>）；4 个内置提示词模板可改名、改提示词或恢复默认，还能新增自定义 AI 动作，每个模板对应动作栏里的一个独立按钮。</p>
+              <p>「AI 动作」分区把动作开关、接入方式与提示词收在一起，一次调完不用跨页跳转：「API / 本地 CLI / ACP Agent」随选随配，API 内置 OpenAI、DeepSeek、通义千问、Kimi、硅基流动、智谱与 Ollama 预设；本地 CLI / ACP 会自动检测本机已装工具（agy、OpenCode、Gemini CLI、Ollama 等），点芯片填入推荐命令，agy 与 Ollama 还能拉取模型列表一键切换；4 个内置提示词可改名、改提示词或恢复默认，也能新增自定义 AI 动作，每个模板对应动作栏里的一个独立按钮。</p>
             </div>
           </article>
 
@@ -1090,12 +1095,12 @@
               <div class="dl-file">
                 <div class="ext">EXE</div>
                 <div>
-                  <div class="fname">PopDock_0.13.2_x64-setup.exe</div>
+                  <div class="fname">PopDock_0.14.0_x64-setup.exe</div>
                   <div class="fmeta">NSIS 安装包 · 约 1.5 MB · Windows 10 / 11 x64</div>
                 </div>
               </div>
               <div class="dl-actions">
-                <a id="setup-link" class="btn btn-primary" href="https://github.com/zyhcs/popdock/releases/download/v0.13.2/PopDock_0.13.2_x64-setup.exe">
+                <a id="setup-link" class="btn btn-primary" href="https://github.com/zyhcs/popdock/releases/download/v0.14.0/PopDock_0.14.0_x64-setup.exe">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                   下载安装包
                 </a>
@@ -1138,7 +1143,7 @@
           </details>
           <details>
             <summary>复制之后怎么知道内容还在剪贴板里、还没粘贴？<span class="plus" aria-hidden="true"></span></summary>
-            <div class="faq-body">点动作栏的「复制」或「剪切」后，屏幕右下角会浮现一枚待粘贴胶囊：显示已复制 / 已剪切、字数与内容预览，托盘图标也会带上绿色小圆点，悬停显示「已复制 N 字 · 尚未粘贴」。在任意程序里按 <code>Ctrl+V</code>（或 <code>Shift+Insert</code>）粘贴后，胶囊变为「已粘贴 ✓」并淡出；剪贴板被其他内容替换时提示「剪贴板已更新」并收起；10 分钟没有粘贴会自动淡出。若中途被打断后又选中同一段文字点「复制」，胶囊会轻跳提醒「已在剪贴板 · 尚未粘贴」。点击胶囊可重新复制，点 <code>×</code> 关闭；胶囊太长或太显眼时，可在设置页「通用 → 胶囊外观与内容」换成紧凑尺寸，或逐项关闭动作文字、字数、内容预览、状态徽章与关闭按钮——全部关闭后只剩一个随状态变色的图标（待粘贴为强调色、已粘贴为绿色对勾、剪贴板更新为琥珀色、超时为灰色），点击图标仍可重新复制；不喜欢整个提示也可在「通用 → 复制后提示待粘贴」关掉。注意系统无法感知右键菜单或鼠标中键粘贴，这类粘贴后胶囊会在剪贴板变化或超时后消失。</div>
+            <div class="faq-body">点动作栏的「复制」或「剪切」后，屏幕右下角会浮现一枚待粘贴胶囊：显示已复制 / 已剪切、字数与内容预览，托盘图标也会带上绿色小圆点，悬停显示「已复制 N 字 · 尚未粘贴」。在任意程序里按 <code>Ctrl+V</code>（或 <code>Shift+Insert</code>）粘贴后，胶囊变为「已粘贴 ✓」并淡出；剪贴板被其他内容替换时提示「剪贴板已更新」并收起；10 分钟没有粘贴会自动淡出。若中途被打断后又选中同一段文字点「复制」，胶囊会轻跳提醒「已在剪贴板 · 尚未粘贴」。点击胶囊可重新复制，点 <code>×</code> 关闭；胶囊太长或太显眼时，可在设置页「触发与行为 → 胶囊外观与内容」换成紧凑尺寸，或逐项关闭动作文字、字数、内容预览、状态徽章与关闭按钮——全部关闭后只剩一个随状态变色的图标（待粘贴为强调色、已粘贴为绿色对勾、剪贴板更新为琥珀色、超时为灰色），点击图标仍可重新复制；不喜欢整个提示也可在「触发与行为 → 复制后提示待粘贴」关掉。注意系统无法感知右键菜单或鼠标中键粘贴，这类粘贴后胶囊会在剪贴板变化或超时后消失。</div>
           </details>
           <details>
             <summary>不小心双击了多次快捷方式或托盘图标，会出现多个托盘图标吗？<span class="plus" aria-hidden="true"></span></summary>
@@ -1150,35 +1155,35 @@
           </details>
           <details>
             <summary>能把「搜索」或「翻译」换成 Perplexity、ChatGPT、DeepL、有道吗？<span class="plus" aria-hidden="true"></span></summary>
-            <div class="faq-body">可以。设置页「通用 → 服务」里，搜索与翻译各有一个下拉预设和一个可编辑的 URL 模板，模板中的 <code>{query}</code> 会替换为经过 URL 编码的选中文本。内置搜索预设：Bing、Google、百度、DuckDuckGo、Perplexity（<code>https://www.perplexity.ai/search?q={query}</code>）、ChatGPT（<code>https://chatgpt.com/?q={query}</code>）；翻译预设：Google 翻译、Bing 翻译、DeepL、有道翻译。选「自定义模板…」或直接编辑输入框即可接入任何其它站点，保存时若模板缺少 <code>{query}</code> 会回退到默认模板。旧版本选择的搜索引擎 / 翻译服务会在升级时自动迁移为对应模板。新版点「翻译」默认在动作栏下方显示译文气泡，气泡里的「网页翻译」会按这里的翻译模板打开浏览器；把设置页「通用 → 划词即译 → 动作栏内译文浮窗」关掉，点「翻译」就恢复为直接打开网页翻译。</div>
+            <div class="faq-body">可以。设置页「搜索」与「划词即译」里，搜索与翻译各有一个下拉预设和一个可编辑的 URL 模板，模板中的 <code>{query}</code> 会替换为经过 URL 编码的选中文本。内置搜索预设：Bing、Google、百度、DuckDuckGo、Perplexity（<code>https://www.perplexity.ai/search?q={query}</code>）、ChatGPT（<code>https://chatgpt.com/?q={query}</code>）；翻译预设：Google 翻译、Bing 翻译、DeepL、有道翻译。选「自定义模板…」或直接编辑输入框即可接入任何其它站点，保存时若模板缺少 <code>{query}</code> 会回退到默认模板。旧版本选择的搜索引擎 / 翻译服务会在升级时自动迁移为对应模板。新版点「翻译」默认在动作栏下方显示译文气泡，气泡里的「网页翻译」会按这里的翻译模板打开浏览器；把设置页「划词即译 → 动作栏内译文浮窗」关掉，点「翻译」就恢复为直接打开网页翻译。</div>
           </details>
           <details>
             <summary>点「翻译」后不跳浏览器了，译文气泡怎么用？<span class="plus" aria-hidden="true"></span></summary>
-            <div class="faq-body">新版默认开启「动作栏内译文浮窗」：选中文字点「翻译」，动作栏下方会直接展开译文气泡，头部显示语言方向（如 <code>English → 简体中文</code>）与本次使用的翻译来源，正文是译文，底部有四个按钮——<b>复制</b>（把译文放进剪贴板）、<b>替换</b>（用译文替换原选区并收起动作栏）、<b>朗读</b>（用系统语音读出译文）、<b>网页翻译</b>（按设置页「服务」里的翻译模板在浏览器打开）。点右上角 <code>×</code> 关闭气泡；气泡底部会注明「仅本次发送到 … · 不保存」。目标语言默认「自动」：中文译成英文，其它语言（含日语、韩语）译成简体中文；也可在设置页「通用 → 划词即译 → 目标语言」指定简体中文、繁体中文、英语、日语、韩语、法语、德语、西班牙语或俄语。翻译失败时气泡会给出原因，并提供「改用网页翻译」与「重试」。不想用气泡的话，关掉「动作栏内译文浮窗」即可回到网页翻译。</div>
+            <div class="faq-body">新版默认开启「动作栏内译文浮窗」：选中文字点「翻译」，动作栏下方会直接展开译文气泡，头部显示语言方向（如 <code>English → 简体中文</code>）与本次使用的翻译来源，正文是译文，底部有四个按钮——<b>复制</b>（把译文放进剪贴板）、<b>替换</b>（用译文替换原选区并收起动作栏）、<b>朗读</b>（用系统语音读出译文）、<b>网页翻译</b>（按设置页「服务」里的翻译模板在浏览器打开）。点右上角 <code>×</code> 关闭气泡；气泡底部会注明「仅本次发送到 … · 不保存」。目标语言默认「自动」：中文译成英文，其它语言（含日语、韩语）译成简体中文；也可在设置页「划词即译 → 目标语言」指定简体中文、繁体中文、英语、日语、韩语、法语、德语、西班牙语或俄语。翻译失败时气泡会给出原因，并提供「改用网页翻译」与「重试」。不想用气泡的话，关掉「动作栏内译文浮窗」即可回到网页翻译。</div>
           </details>
           <details>
             <summary>免费翻译接口稳定吗？会上传我选中的文字吗？<span class="plus" aria-hidden="true"></span></summary>
-            <div class="faq-body">默认使用免费接口：先尝试 Google 翻译，失败（限流、被拦截或网络不通）时自动改用必应翻译，无需任何密钥，适合日常查词与短句；但免费接口由第三方提供，可能偶发限流或短时不可用，气泡会如实报错。对稳定性或隐私有更高要求时，可在设置页「通用 → 划词即译 → 翻译接口」改为 <b>DeepL API</b>（填写 API 密钥，免费版以 <code>:fx</code> 结尾的密钥自动走 <code>api-free.deepl.com</code>）或 <b>LibreTranslate</b>（填写自建或第三方实例的地址与可选 API 密钥）。密钥保存在 Windows 凭据管理器（目标名 <code>PopDock:translate_api_key</code>），不会写入 <code>config.json</code>，清除密钥也在同一张卡片里操作。隐私方面：只有你点击「翻译」（或在气泡里点「重试」）时，选中的原文才会发送给当前接口，PopDock 本身不保存译文、也不后台上传原文；气泡与设置页都会标出译文来自哪个接口，真正做到离线处理请使用自建 LibreTranslate 或改用网页翻译。</div>
+            <div class="faq-body">默认使用免费接口：先尝试 Google 翻译，失败（限流、被拦截或网络不通）时自动改用必应翻译，无需任何密钥，适合日常查词与短句；但免费接口由第三方提供，可能偶发限流或短时不可用，气泡会如实报错。对稳定性或隐私有更高要求时，可在设置页「划词即译 → 翻译接口」改为 <b>DeepL API</b>（填写 API 密钥，免费版以 <code>:fx</code> 结尾的密钥自动走 <code>api-free.deepl.com</code>）或 <b>LibreTranslate</b>（填写自建或第三方实例的地址与可选 API 密钥）。密钥保存在 Windows 凭据管理器（目标名 <code>PopDock:translate_api_key</code>），不会写入 <code>config.json</code>，清除密钥也在同一张卡片里操作。隐私方面：只有你点击「翻译」（或在气泡里点「重试」）时，选中的原文才会发送给当前接口，PopDock 本身不保存译文、也不后台上传原文；气泡与设置页都会标出译文来自哪个接口，真正做到离线处理请使用自建 LibreTranslate 或改用网页翻译。</div>
           </details>
           <details>
             <summary>AI 动作会上传我选中的文字吗？支持哪些接入方式？<span class="plus" aria-hidden="true"></span></summary>
-            <div class="faq-body">只有你点击动作栏里的 AI 按钮（或设置页的「测试连接」）时，选中的文字才会被处理：API 模式下发送给你配置的接口（如 OpenAI、DeepSeek、通义千问，或本机 Ollama），本地 CLI / ACP 模式下只在本机进程之间通过标准输入或 stdio 传递。首次使用前气泡里会先给出明确确认并记住选择；PopDock 不保存你的原文与 AI 回复，也不会在后台自动上传。接口和密钥都在设置页「通用 → AI 动作」：API 模式支持任意兼容 OpenAI Chat Completions 的服务，内置 OpenAI、DeepSeek、通义千问、Kimi、硅基流动、智谱与本机 Ollama 预设，密钥保存在 Windows 凭据管理器（<code>PopDock:ai_api_key</code>），不写入 <code>config.json</code>；本地 CLI 模式填写如 <code>ollama run qwen3</code>、<code>claude -p</code> 的命令，提示词默认走标准输入，命令里写了 <code>{prompt}</code> 则把提示词作为单个参数传入；ACP 模式填写如 <code>claude-code-acp</code> 的 Agent 命令，通过 JSON-RPC over stdio 通信，PopDock 只读取 Agent 回复的文本，Agent 请求的工具权限会被拒绝。本地 CLI / ACP 模式还会自动检测本机已安装的工具（Antigravity 的 agy、OpenCode、Claude Code、Gemini CLI、Codex、Qwen Code、Ollama 等），点一下芯片即可填入推荐命令；命令指向 agy 或 Ollama 时还可以获取模型列表、点芯片切换模型。生成过程中点气泡右上角 <code>×</code> 或隐藏动作栏都会立即停止。</div>
+            <div class="faq-body">只有你点击动作栏里的 AI 按钮（或设置页的「测试连接」）时，选中的文字才会被处理：API 模式下发送给你配置的接口（如 OpenAI、DeepSeek、通义千问，或本机 Ollama），本地 CLI / ACP 模式下只在本机进程之间通过标准输入或 stdio 传递。首次使用前气泡里会先给出明确确认并记住选择；PopDock 不保存你的原文与 AI 回复，也不会在后台自动上传。接口和密钥都在设置页「AI 动作」：API 模式支持任意兼容 OpenAI Chat Completions 的服务，内置 OpenAI、DeepSeek、通义千问、Kimi、硅基流动、智谱与本机 Ollama 预设，密钥保存在 Windows 凭据管理器（<code>PopDock:ai_api_key</code>），不写入 <code>config.json</code>；本地 CLI 模式填写如 <code>ollama run qwen3</code>、<code>claude -p</code> 的命令，提示词默认走标准输入，命令里写了 <code>{prompt}</code> 则把提示词作为单个参数传入；ACP 模式填写如 <code>claude-code-acp</code> 的 Agent 命令，通过 JSON-RPC over stdio 通信，PopDock 只读取 Agent 回复的文本，Agent 请求的工具权限会被拒绝。本地 CLI / ACP 模式还会自动检测本机已安装的工具（Antigravity 的 agy、OpenCode、Claude Code、Gemini CLI、Codex、Qwen Code、Ollama 等），点一下芯片即可填入推荐命令；命令指向 agy 或 Ollama 时还可以获取模型列表、点芯片切换模型。生成过程中点气泡右上角 <code>×</code> 或隐藏动作栏都会立即停止。</div>
           </details>
           <details>
             <summary>AI 的提示词能改吗？怎么新增自己的 AI 动作？<span class="plus" aria-hidden="true"></span></summary>
-            <div class="faq-body">可以。设置页「通用 → AI 动作 → 提示词模板」里，内置的润色、摘要、解释、改写都能直接改名称与提示词；提示词里的 <code>{text}</code> 会替换为选中的文字（没写 <code>{text}</code> 时自动追加到末尾），点「恢复默认」可把某一条还原成内置内容。点「＋ 新增自定义 AI 动作」可以添加自己的模板，不需要时点「删除」。每个模板对应动作栏里的一个独立按钮（默认全部关闭，一样不会凭空出现在动作栏里），在「动作栏」页签用开关打开，并可用手柄拖动或 ↑ ↓ 调整顺序。AI 模式下的结果记入历史记录（「AI」分类）。</div>
+            <div class="faq-body">可以。设置页「AI 动作 → 提示词模板」里，内置的润色、摘要、解释、改写都能直接改名称与提示词；提示词里的 <code>{text}</code> 会替换为选中的文字（没写 <code>{text}</code> 时自动追加到末尾），点「恢复默认」可把某一条还原成内置内容。点「＋ 新增自定义 AI 动作」可以添加自己的模板，不需要时点「删除」。每个模板对应动作栏里的一个独立按钮（默认全部关闭，一样不会凭空出现在动作栏里），在「动作栏」页签用开关打开，并可用手柄拖动或 ↑ ↓ 调整顺序。AI 模式下的结果记入历史记录（「AI」分类）。</div>
           </details>
           <details>
             <summary>可以用快捷键呼出动作栏吗？<span class="plus" aria-hidden="true"></span></summary>
-            <div class="faq-body">可以。默认快捷键是 <code>Ctrl + Alt + 空格</code>：选中文字后按下即可在光标旁呼出动作栏，再用 <code>←</code> <code>→</code> 或 <code>↑</code> <code>↓</code> 切换高亮动作、<code>Enter</code> 执行、<code>Esc</code> 关闭。可在设置页「通用 → 快捷键呼出」换成其它组合或关闭；如果快捷键被其他程序占用，日志里会有记录，换一个组合即可。</div>
+            <div class="faq-body">可以。默认快捷键是 <code>Ctrl + Alt + 空格</code>：选中文字后按下即可在光标旁呼出动作栏，再用 <code>←</code> <code>→</code> 或 <code>↑</code> <code>↓</code> 切换高亮动作、<code>Enter</code> 执行、<code>Esc</code> 关闭。可在设置页「触发与行为 → 快捷键呼出」换成其它组合或关闭；如果快捷键被其他程序占用，日志里会有记录，换一个组合即可。</div>
           </details>
           <details>
             <summary>怎么避免在游戏、全屏视频或某些应用里误弹出？<span class="plus" aria-hidden="true"></span></summary>
-            <div class="faq-body">在设置页「通用」里开启「全屏时自动暂停」，并在「排除的应用」中按每行一个进程名填写不想被打扰的应用（例如 <code>idea64.exe</code>、<code>mstsc.exe</code>）。排除只影响自动弹出，手动按快捷键仍可呼出；需要临时全部停用时，右键托盘图标选择「暂停划词」即可。</div>
+            <div class="faq-body">在设置页「触发与行为」里开启「全屏时自动暂停」，并在「排除的应用」中按每行一个进程名填写不想被打扰的应用（例如 <code>idea64.exe</code>、<code>mstsc.exe</code>）。排除只影响自动弹出，手动按快捷键仍可呼出；需要临时全部停用时，右键托盘图标选择「暂停划词」即可。</div>
           </details>
           <details>
             <summary>如何开启开机自启？首次引导还能再看吗？<span class="plus" aria-hidden="true"></span></summary>
-            <div class="faq-body">在设置页「通用 → 系统」打开「开机自启」，或在托盘右键菜单里勾选「开机自启」，程序会写入当前用户的启动项。首次启动时会自动弹出三步上手引导；之后想重新查看，点击设置页「通用 → 系统」里的「重新查看引导」即可。</div>
+            <div class="faq-body">在设置页「系统」打开「开机自启」，或在托盘右键菜单里勾选「开机自启」，程序会写入当前用户的启动项。首次启动时会自动弹出三步上手引导；之后想重新查看，点击设置页「系统」里的「重新查看引导」即可。</div>
           </details>
           <details>
             <summary>怎么更新到新版本？<span class="plus" aria-hidden="true"></span></summary>
@@ -1221,7 +1226,7 @@
       "use strict";
 
       /* ---------- download links & nav state ---------- */
-      var latest = "https://github.com/zyhcs/popdock/releases/download/v0.13.2/PopDock_0.13.2_x64-setup.exe";
+      var latest = "https://github.com/zyhcs/popdock/releases/download/v0.14.0/PopDock_0.14.0_x64-setup.exe";
       var dl = document.getElementById("download-link");
       var setup = document.getElementById("setup-link");
       if (dl) dl.href = latest;

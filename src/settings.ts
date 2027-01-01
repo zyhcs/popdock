@@ -90,15 +90,36 @@ const actionsEl = $<HTMLDivElement>("actions");
 const statusEl = $<HTMLSpanElement>("status");
 const saveBtn = $<HTMLButtonElement>("save");
 
-// Tabs: appearance / general / actions / history / update
-const TAB_IDS = ["appearance", "general", "actions", "history", "update"] as const;
+// Grouped sidebar navigation; each feature owns its related settings + toggles.
+const TAB_IDS = [
+  "appearance", "behavior", "system", "actions",
+  "search", "translate", "ai", "history", "update",
+] as const;
 type TabId = (typeof TAB_IDS)[number];
+const TAB_LABELS: Record<TabId, string> = {
+  appearance: "外观",
+  behavior: "触发与行为",
+  system: "系统",
+  actions: "动作栏",
+  search: "搜索",
+  translate: "划词即译",
+  ai: "AI 动作",
+  history: "历史记录",
+  update: "更新",
+};
+/** Feature page for actions whose configuration lives outside the 动作栏 page. */
+const ACTION_CONFIG_TAB: Record<string, TabId> = {
+  search: "search",
+  translate: "translate",
+};
 const TAB_STORAGE_KEY = "popdock.settings.tab";
 const tabsBar = $<HTMLElement>("tabs");
 const panelsEl = $<HTMLElement>("panels");
 const tabButtons = Array.from(tabsBar.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
 const tabPanels = Array.from(panelsEl.querySelectorAll<HTMLElement>(".tab-panel"));
-const tabIndicator = $<HTMLElement>("tab-indicator");
+const navGroups = Array.from(tabsBar.querySelectorAll<HTMLElement>(".nav-group"));
+const navSearch = $<HTMLInputElement>("nav-search");
+const crumbCurrent = $<HTMLElement>("crumb-current");
 const updateDot = $<HTMLElement>("update-dot");
 let activeTab: TabId = "appearance";
 
@@ -165,17 +186,12 @@ function isTabId(value: string | null | undefined): value is TabId {
 function readSavedTab(): TabId | null {
   try {
     const saved = window.localStorage.getItem(TAB_STORAGE_KEY);
+    // Old versions stored "general" for the tab that is now 触发与行为.
+    if (saved === "general") return "behavior";
     return isTabId(saved) ? saved : null;
   } catch {
     return null;
   }
-}
-
-function moveTabIndicator() {
-  const btn = tabButtons.find((b) => b.dataset.tab === activeTab);
-  if (!btn) return;
-  tabIndicator.style.width = `${btn.offsetWidth}px`;
-  tabIndicator.style.transform = `translateX(${btn.offsetLeft}px)`;
 }
 
 function switchTab(id: TabId, opts: { focus?: boolean; persist?: boolean } = {}) {
@@ -189,8 +205,8 @@ function switchTab(id: TabId, opts: { focus?: boolean; persist?: boolean } = {})
   for (const panel of tabPanels) {
     panel.hidden = panel.dataset.panel !== id;
   }
+  crumbCurrent.textContent = TAB_LABELS[id];
   panelsEl.scrollTop = 0;
-  moveTabIndicator();
   if (opts.persist !== false) {
     try {
       window.localStorage.setItem(TAB_STORAGE_KEY, id);
@@ -204,8 +220,8 @@ function switchTab(id: TabId, opts: { focus?: boolean; persist?: boolean } = {})
   } else {
     stopPreview();
   }
-  // Prompt textareas can only be measured once the general tab is visible.
-  if (id === "general") {
+  // Prompt textareas can only be measured once the AI tab is visible.
+  if (id === "ai") {
     aiPresetsEl
       .querySelectorAll<HTMLTextAreaElement>(".ai-preset-prompt")
       .forEach(fitAiPrompt);
@@ -222,8 +238,8 @@ tabsBar.addEventListener("click", (e) => {
 tabsBar.addEventListener("keydown", (e) => {
   const cur = TAB_IDS.indexOf(activeTab);
   let next = -1;
-  if (e.key === "ArrowRight") next = (cur + 1) % TAB_IDS.length;
-  else if (e.key === "ArrowLeft") next = (cur - 1 + TAB_IDS.length) % TAB_IDS.length;
+  if (e.key === "ArrowDown" || e.key === "ArrowRight") next = (cur + 1) % TAB_IDS.length;
+  else if (e.key === "ArrowUp" || e.key === "ArrowLeft") next = (cur - 1 + TAB_IDS.length) % TAB_IDS.length;
   else if (e.key === "Home") next = 0;
   else if (e.key === "End") next = TAB_IDS.length - 1;
   if (next < 0) return;
@@ -231,7 +247,19 @@ tabsBar.addEventListener("keydown", (e) => {
   switchTab(TAB_IDS[next], { focus: true });
 });
 
-window.addEventListener("resize", moveTabIndicator);
+/** Filter sidebar items by title or hint text (Orca-style settings search). */
+navSearch.addEventListener("input", () => {
+  const q = navSearch.value.trim().toLowerCase();
+  for (const btn of tabButtons) {
+    const label = btn.textContent?.toLowerCase() || "";
+    const panel = tabPanels.find((p) => p.dataset.panel === btn.dataset.tab);
+    const body = (panel?.textContent || "").toLowerCase();
+    btn.hidden = !!q && !label.includes(q) && !body.includes(q);
+  }
+  for (const group of navGroups) {
+    group.hidden = !group.querySelector('.tab:not([hidden])');
+  }
+});
 
 function renderTheme() {
   for (const btn of themeSeg.querySelectorAll<HTMLButtonElement>("button")) {
@@ -497,6 +525,7 @@ function renderAi() {
     aiKeyStatus.className = "key-status";
   }
   renderAiModels();
+  renderAiEnabledList();
   renderAiPresets();
 }
 
@@ -986,6 +1015,72 @@ function endDrag(commit: boolean) {
   if (commit && targetId) reorderActions(id, targetId, after);
 }
 
+/** Feature page holding the configuration for an action, if any. */
+function configTabFor(id: string): TabId | null {
+  if (ACTION_CONFIG_TAB[id]) return ACTION_CONFIG_TAB[id];
+  return (config.ai_presets || []).some((p) => p.id === id) ? "ai" : null;
+}
+
+/** Toggle an action from either the 动作栏 page or its own feature page. */
+function setActionEnabled(id: string, on: boolean) {
+  if (on) {
+    if (!config.enabled_actions.includes(id)) config.enabled_actions.push(id);
+  } else {
+    config.enabled_actions = config.enabled_actions.filter((x) => x !== id);
+  }
+  renderActions();
+  renderLinkedActionSwitches();
+  renderAiEnabledList();
+  markDirty();
+}
+
+/** Keep switches on feature pages (search / translate) in sync with the config. */
+function renderLinkedActionSwitches() {
+  const enabled = enabledSet();
+  document.querySelectorAll<HTMLInputElement>("input[data-linked-action]").forEach((input) => {
+    input.checked = enabled.has(input.dataset.linkedAction || "");
+  });
+}
+
+/** AI action switches shown right beside their provider / prompt configuration. */
+function renderAiEnabledList() {
+  const el = $<HTMLDivElement>("ai-enabled-list");
+  const enabled = enabledSet();
+  el.innerHTML = "";
+  const presets = config.ai_presets || [];
+  if (!presets.length) {
+    el.textContent = "暂无 AI 动作，可在下方「提示词模板」新增";
+    return;
+  }
+  for (const p of presets) {
+    const row = document.createElement("div");
+    row.className = "ai-enabled-row";
+    const glyph = document.createElement("span");
+    glyph.className = "a-glyph";
+    glyph.textContent = Array.from((p.name || "AI").trim())[0] || "A";
+    const meta = document.createElement("div");
+    meta.className = "a-meta";
+    const name = document.createElement("div");
+    name.className = "a-name";
+    name.textContent = p.name;
+    const hint = document.createElement("div");
+    hint.className = "a-hint";
+    hint.textContent = (p.prompt || "").replace(/\s+/g, " ").slice(0, 90);
+    meta.append(name, hint);
+    const sw = document.createElement("label");
+    sw.className = "switch";
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.checked = enabled.has(p.id);
+    input.addEventListener("change", () => setActionEnabled(p.id, input.checked));
+    const track = document.createElement("span");
+    track.className = "track";
+    sw.append(input, track);
+    row.append(glyph, meta, sw);
+    el.appendChild(row);
+  }
+}
+
 function renderActions() {
   actionsEl.innerHTML = "";
   const enabled = enabledSet();
@@ -1103,20 +1198,23 @@ function renderActions() {
     orderBox.append(up, down);
     row.appendChild(orderBox);
 
+    const cfgTab = configTabFor(id);
+    if (cfgTab) {
+      const link = document.createElement("button");
+      link.type = "button";
+      link.className = "a-config";
+      link.textContent = "配置";
+      link.title = `前往「${TAB_LABELS[cfgTab]}」调整相关配置`;
+      link.addEventListener("click", () => switchTab(cfgTab));
+      row.appendChild(link);
+    }
+
     const sw = document.createElement("label");
     sw.className = "switch";
     const input = document.createElement("input");
     input.type = "checkbox";
     input.checked = on;
-    input.addEventListener("change", () => {
-      if (input.checked) {
-        if (!config.enabled_actions.includes(id)) config.enabled_actions.push(id);
-      } else {
-        config.enabled_actions = config.enabled_actions.filter((x) => x !== id);
-      }
-      row.classList.toggle("off", !input.checked);
-      markDirty();
-    });
+    input.addEventListener("change", () => setActionEnabled(id, input.checked));
     const track = document.createElement("span");
     track.className = "track";
     sw.append(input, track);
@@ -1133,10 +1231,19 @@ function renderAll() {
   renderPositions();
   renderTriggers();
   renderGeneralExtras();
+  renderLinkedActionSwitches();
   renderActions();
 }
 
 // --- event bindings -------------------------------------------------------
+
+// Feature-page switches that control action-bar visibility.
+document.querySelectorAll<HTMLInputElement>("input[data-linked-action]").forEach((input) => {
+  input.addEventListener("change", () => {
+    const id = input.dataset.linkedAction;
+    if (id) setActionEnabled(id, input.checked);
+  });
+});
 
 themeSeg.addEventListener("click", (e) => {
   const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-value]");
@@ -1464,7 +1571,7 @@ saveBtn.addEventListener("click", async () => {
         `${blankPreset.builtin ? "内置" : "自定义"} AI 动作「${blankPreset.name || "未命名"}」的名称与提示词不能为空`,
         "dirty",
       );
-      switchTab("general");
+      switchTab("ai");
       return;
     }
     const newAiKey = aiApiKey.value.trim();
@@ -2416,10 +2523,6 @@ async function init() {
     ? queryTab
     : (readSavedTab() ?? "appearance");
   switchTab(bootTab, { persist: false });
-  window.requestAnimationFrame(moveTabIndicator);
-  if (document.fonts?.ready) {
-    void document.fonts.ready.then(() => moveTabIndicator()).catch(() => {});
-  }
   buildPresets();
   buildSwatches();
   renderAll();
